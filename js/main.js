@@ -835,6 +835,11 @@ function currentElapsed() {
   return Math.max(0, Date.now() - state.timerStartAt);
 }
 
+/** The time of a running Timed clock for an Activity's small window, else nothing. */
+function runningClockText() {
+  return isTimed() && state.timerStarted && state.status === 'playing' ? formatElapsed(currentElapsed()) : '';
+}
+
 function updateTimedOrb() {
   if (!isTimed()) return;
   const orb = $('#dossier-orb');
@@ -6422,7 +6427,7 @@ async function boot() {
     // Before the first third-party request or image.
     if (ACTIVITY) await startActivity(manifest).catch((error) => debugLog('discord activity', error));
     watchTypeImages(document);
-    if (ACTIVITY) addMiniScreen(document);
+    if (ACTIVITY) addMiniScreen(document, runningClockText);
     renderBootLogos();
     await loadClaimDepartments();
     state.dataVersionKey = `${manifest.dataVersion}:${manifest.clueVersion || 1}`;

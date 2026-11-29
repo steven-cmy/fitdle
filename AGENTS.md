@@ -854,7 +854,10 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
 - A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
   logos and bar without text (`addMiniScreen`, size query in
   `styles/photon.css`). CSS alone shows and hides it; nothing pauses or
-  reloads. The element exists only in Activity mode.
+  reloads. The element exists only in Activity mode. While a Timed clock runs
+  (solo or race), the preview shows only that clock, in the page's own format, in
+  digits sized to the window; before the start and after the end it is the boot
+  screen again.
 
 ## Runtime API caching
 

@@ -78,13 +78,28 @@ const MINI_SCREEN = `
  * Discord shrinks an Activity the user leaves into a small preview. A boot
  * screen without text covers the page while the window is that small; only the
  * stylesheet shows and hides it, so the page and its clocks run on underneath.
+ * While `readClock` returns a time (a Timed clock is running), the screen shows
+ * that time in large digits instead of the boot mark.
  */
-export function addMiniScreen(doc) {
+export function addMiniScreen(doc, readClock = () => '', every = setInterval) {
   const screen = doc.createElement('div');
   screen.className = 'boot-screen activity-mini';
   screen.setAttribute('aria-hidden', 'true');
   screen.innerHTML = MINI_SCREEN;
+  const clock = doc.createElement('strong');
+  clock.className = 'activity-mini-clock';
+  screen.append(clock);
   doc.body.append(screen);
+  let shown = '';
+  every(() => {
+    const time = readClock();
+    if (time === shown) return;
+    shown = time;
+    clock.textContent = time;
+    // The stylesheet sizes the digits by their number.
+    clock.style.setProperty('--chars', String(time.length));
+    screen.classList.toggle('is-timing', time !== '');
+  }, 100);
   return screen;
 }
 

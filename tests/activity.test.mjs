@@ -190,19 +190,60 @@ test('the vendored SDK rewrites requests and images, then greets the Discord cli
   }
 });
 
+function fakeElement() {
+  const classes = new Set();
+  const properties = {};
+  return {
+    attributes: {},
+    children: [],
+    properties,
+    classes,
+    textContent: '',
+    style: { setProperty: (name, value) => { properties[name] = value; } },
+    classList: { toggle: (name, on) => { if (on) classes.add(name); else classes.delete(name); } },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    append(node) { this.children.push(node); },
+  };
+}
+
+test('the small-window screen shows a running Timed clock in large digits', () => {
+  let time = '';
+  let tick = null;
+  const doc = { createElement: fakeElement, body: { append: () => {} } };
+  const screen = addMiniScreen(doc, () => time, (run) => { tick = run; });
+  const [clock] = screen.children;
+  assert.equal(clock.className, 'activity-mini-clock');
+  tick();
+  assert.equal(screen.classes.has('is-timing'), false);
+  for (const next of ['00:00', '12:34', '1:02:03']) {
+    time = next;
+    tick();
+    assert.equal(clock.textContent, next);
+    assert.equal(clock.properties['--chars'], String(next.length));
+    assert.equal(screen.classes.has('is-timing'), true);
+  }
+  // The clock stopped: the boot screen is back.
+  time = '';
+  tick();
+  assert.equal(clock.textContent, '');
+  assert.equal(screen.classes.has('is-timing'), false);
+  // The page's own format, and only while its Timed clock runs.
+  assert.match(read('js/main.js'), /return isTimed\(\) && state\.timerStarted && state\.status === 'playing' \? formatElapsed\(currentElapsed\(\)\) : '';/);
+  const css = read('styles/photon.css');
+  assert.match(css, /\.activity-mini\.is-timing > :not\(\.activity-mini-clock\) \{\s*display: none;/);
+  assert.match(css, /\.activity-mini\.is-timing \.activity-mini-clock \{[^}]*var\(--chars\)/);
+});
+
 test('the small-window screen has no text and exists in Activity mode only', () => {
   const added = [];
-  const doc = {
-    createElement: () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
-    body: { append: (node) => added.push(node) },
-  };
-  const screen = addMiniScreen(doc);
+  const doc = { createElement: fakeElement, body: { append: (node) => added.push(node) } };
+  const screen = addMiniScreen(doc, undefined, () => {});
   assert.deepEqual(added, [screen]);
   assert.equal(screen.className, 'boot-screen activity-mini');
   assert.equal(screen.attributes['aria-hidden'], 'true');
   assert.equal(screen.innerHTML.replace(/<[^>]*>/g, '').trim(), '');
   assert.match(screen.innerHTML, /data-boot-logos/);
-  assert.match(read('js/main.js'), /if \(ACTIVITY\) addMiniScreen\(document\)/);
+  assert.match(read('js/main.js'), /if \(ACTIVITY\) addMiniScreen\(document, runningClockText\)/);
   assert.equal(read('index.html').includes('activity-mini'), false);
   // Hidden unless the window is small.
   assert.match(read('styles/photon.css'), /\.activity-mini\.boot-screen \{\s*display: none;/);

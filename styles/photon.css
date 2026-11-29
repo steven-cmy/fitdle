@@ -1923,6 +1923,10 @@ a:focus-visible {
   display: none;
 }
 
+.activity-mini-clock {
+  display: none;
+}
+
 @media (max-width: 250px), (max-width: 500px) and (max-height: 330px) {
   html:has(.activity-mini) {
     scrollbar-width: none;
@@ -1957,5 +1961,20 @@ a:focus-visible {
   .activity-mini .boot-bar {
     flex: none;
     margin-top: 14px;
+  }
+
+  /* A running Timed clock takes the whole preview. */
+  .activity-mini.is-timing > :not(.activity-mini-clock) {
+    display: none;
+  }
+
+  .activity-mini.is-timing .activity-mini-clock {
+    display: block;
+    color: var(--photon-text);
+    font-family: var(--font-ui);
+    font-size: min(calc(94vw / (var(--chars) * 0.57)), 80vh);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
   }
 }
