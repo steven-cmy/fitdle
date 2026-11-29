@@ -12,6 +12,7 @@ import {
   activityUrlMappings,
   forgetOwnReferrer,
   isActivity,
+  openExternalLinks,
   startActivity,
 } from '../js/activity.js';
 import { roomRouteUrl } from '../js/rooms.js';
@@ -80,6 +81,28 @@ test('a referrer naming the page itself is dropped', () => {
   }
 });
 
+test('only links to other origins are handed to Discord', () => {
+  const origin = 'https://1.discordsays.com';
+  let click = null;
+  const opened = [];
+  openExternalLinks({ addEventListener: (type, listener) => { click = listener; } }, origin, (url) => opened.push(url));
+  const press = (href) => {
+    let prevented = false;
+    click({
+      target: { closest: () => (href === null ? null : { href }) },
+      preventDefault: () => { prevented = true; },
+    });
+    return prevented;
+  };
+  for (const href of ['https://zkillboard.com/kill/1/', 'http://example.test/']) {
+    assert.equal(press(href), true, href);
+  }
+  for (const href of [`${origin}/terms.html?frame_id=f-1`, 'terms.html', '#en', 'mailto:a@example.test', null]) {
+    assert.equal(press(href), false, String(href));
+  }
+  assert.deepEqual(opened, ['https://zkillboard.com/kill/1/', 'http://example.test/']);
+});
+
 test('the vendored SDK rewrites requests and images, then greets the Discord client', async () => {
   const host = '123456789012345678.discordsays.com';
   const location = {
@@ -99,7 +122,12 @@ test('the vendored SDK rewrites requests and images, then greets the Discord cli
     new Element('assets/brand/favicon.svg'),
   ];
   let observe = null;
-  const document = { referrer: 'https://discord.com/', querySelectorAll: () => images };
+  let click = null;
+  const document = {
+    referrer: 'https://discord.com/',
+    querySelectorAll: () => images,
+    addEventListener: (type, listener) => { if (type === 'click') click = listener; },
+  };
   const globals = {
     location,
     document,
@@ -141,6 +169,18 @@ test('the vendored SDK rewrites requests and images, then greets the Discord cli
     const [, handshake] = messages[0].data;
     assert.equal(handshake.client_id, '123456789012345678');
     assert.equal(handshake.frame_id, 'f-1');
+    // A killmail link goes to the Discord client with its public address.
+    const link = `${manifest.zkillboard.baseUrl}/kill/1/`;
+    let prevented = false;
+    click({
+      target: { closest: () => ({ href: link }) },
+      preventDefault: () => { prevented = true; },
+    });
+    assert.equal(prevented, true);
+    assert.equal(messages.length, 2);
+    const [, command] = messages[1].data;
+    assert.equal(command.cmd, 'OPEN_EXTERNAL_LINK');
+    assert.deepEqual(command.args, { url: link });
   } finally {
     for (const [name, descriptor] of before) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
