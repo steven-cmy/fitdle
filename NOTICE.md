@@ -41,6 +41,13 @@ The Fitting Audit simulation uses **EVEShip.fit's dogma-engine** (MIT,
 (`@eveshipfit/sde`). The vendored copies live in `vendor/dogma-engine/` with
 their licenses in `LICENSE` and `LICENSE.EVE`.
 
+## Discord Embedded App SDK
+
+The Discord Activity mode uses `@discord/embedded-app-sdk` (MIT,
+<https://github.com/discord/embedded-app-sdk>). The bundled copy lives in
+`vendor/discord-sdk/` with the licenses of the SDK and of the packages inside it.
+Discord is a trademark of Discord Inc.; FITDLE is not affiliated with it.
+
 ## zKillboard
 
 Killmail statistics, fitted modules, loss values, usage ranks, sample killmails

@@ -1432,12 +1432,19 @@ test('startup warns when the usage file is stale or undated', async () => {
 });
 
 test('security headers are present on pages, assets and API answers', async () => {
-  for (const url of ['/', '/api/v1/meta', '/data/manifest.json', '/api/v1/none']) {
+  for (const url of ['/', '/share/3/en.html', '/js/main.js', '/api/v1/meta', '/data/manifest.json', '/api/v1/none']) {
     const { headers } = await app.inject({ method: 'GET', url });
     assert.equal(headers['x-content-type-options'], 'nosniff', url);
     assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', url);
-    assert.equal(headers['x-frame-options'], 'SAMEORIGIN', url);
-    assert.equal(headers['content-security-policy'], undefined, url);
+    assert.equal(headers['x-frame-options'], undefined, url);
+    // The complete list: only the service itself and Discord may frame the pages.
+    assert.equal(headers['content-security-policy'], [
+      "frame-ancestors 'self'",
+      'https://discord.com',
+      'https://*.discord.com',
+      'https://discordsays.com',
+      'https://*.discordsays.com',
+    ].join(' '), url);
   }
 });
 

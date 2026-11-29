@@ -1,3 +1,4 @@
+import { activityHomeHref, isActivity, startActivity } from './activity.js';
 import {
   ATTEMPT_LIMIT,
   buildGuessResult,
@@ -207,6 +208,15 @@ const state = {
 };
 
 const BASE = new URL('.', document.baseURI);
+/** Running as a Discord Activity: no sign-in, third parties behind Discord's proxy. */
+const ACTIVITY = isActivity();
+
+/** The address of this page for people outside it: an Activity's own one is private to Discord. */
+function publicHref() {
+  const canonical = ACTIVITY ? document.querySelector('link[rel="canonical"]')?.href : '';
+  return canonical || location.href;
+}
+
 const JSON_CACHE = new Map();
 
 const DEBUG_DETAIL_KEYS = new Set(['request', 'relay', 'round', 'reason', 'phase', 'attempt', 'fatal']);
@@ -1343,7 +1353,7 @@ function esiUrl(url) {
   result.searchParams.set('compatibility_date', ESI_COMPATIBILITY_DATE);
   result.searchParams.set('user_agent', buildUserAgent({
     version: state.manifest?.version,
-    site: publicSite(location),
+    site: publicSite(new URL(publicHref())),
     repo: state.manifest?.links?.repo,
     // Only present when the operator chose to publish it.
     contact: state.meta?.contact,
@@ -2157,7 +2167,7 @@ function localeOptions() {
 function copyrightHtml() {
   const eve = state.manifest?.links?.eveOnline || '#';
   const fenris = state.manifest?.links?.fenris || '#';
-  const site = new URL('./', location.href).href.replace(/\/$/, '');
+  const site = new URL('./', publicHref()).href.replace(/\/$/, '');
   const siteLabel = site.replace(/^https?:\/\//, '');
   return esc(legalNotice(state.locale))
     .replace('{site}', `<a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(siteLabel)}</a>`)
@@ -2515,9 +2525,9 @@ function renderShell() {
 // Chrome, hero, board, dossier
 // ---------------------------------------------------------------------------
 
-/** Signing in needs a service that answered and has EVE SSO set up. */
+/** Signing in needs a service that answered and has EVE SSO set up; an Activity has none. */
 function ssoAvailable() {
-  return Boolean(state.meta?.features?.sso);
+  return !ACTIVITY && Boolean(state.meta?.features?.sso);
 }
 
 /** Daily and multiplayer lead online; a signed-in trainee may go back through them. */
@@ -4436,7 +4446,7 @@ function zkillShipUrl(shipId = state.answerId) {
 }
 
 function shareLink() {
-  const base = new URL('.', location.href);
+  const base = new URL('.', publicHref());
   base.search = '';
   base.hash = '';
   if (state.appMode === 'online' && state.gameplay === 'daily') {
@@ -4451,7 +4461,7 @@ function shareLink() {
     base.searchParams.set('room', state.roomCode);
     return base.toString();
   }
-  if (!state.freeKillToken) return location.href;
+  if (!state.freeKillToken) return publicHref();
   base.searchParams.set('claim', state.gameplay);
   base.searchParams.set('kb', state.freeKillToken);
   base.searchParams.set('share', 'kb');
@@ -5029,7 +5039,7 @@ document.addEventListener('click', (event) => {
     if (action === 'start-timed') { startTimedRun(); return; }
     if (action === 'login') { location.assign(api.loginUrl()); return; }
     if (action === 'logout') {
-      api.logout().finally(() => location.assign(location.pathname));
+      api.logout().finally(() => location.assign(activityHomeHref(location.href, location.pathname)));
       return;
     }
     if (action === 'set-gameplay') { setGameplay(actionEl.dataset.gameplay); return; }
@@ -5356,7 +5366,7 @@ function playAsTrainee() {
 
 function goBack() {
   if (history.length > 1) history.back();
-  else location.replace(BASE.href);
+  else location.replace(activityHomeHref(location.href, BASE.href));
 }
 
 function routeGameplay(raw) {
@@ -5891,7 +5901,7 @@ function roomEntrySnapshot() {
 function restoreRoomEntry() {
   const entry = state.roomEntry;
   state.roomEntry = null;
-  let href = entry?.href || new URL('?', location.href).toString();
+  let href = entry?.href || activityHomeHref(location.href, new URL('?', location.href).toString());
   if (entry?.timed && entry.started) {
     const url = new URL(href);
     url.searchParams.delete('claim');
@@ -6392,6 +6402,8 @@ async function boot() {
   try {
     const manifest = await fetchJson('data/manifest.json');
     state.manifest = manifest;
+    // Before the first third-party request or image.
+    if (ACTIVITY) await startActivity(manifest).catch((error) => debugLog('discord activity', error));
     renderBootLogos();
     await loadClaimDepartments();
     state.dataVersionKey = `${manifest.dataVersion}:${manifest.clueVersion || 1}`;

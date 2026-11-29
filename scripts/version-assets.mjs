@@ -35,7 +35,9 @@ export async function versionAssets(dist, release) {
   const styles = (await fsp.readdir(path.join(dist, 'styles'))).filter((name) => name.endsWith('.css')).sort()
     .map((name) => path.join(dist, 'styles', name));
   const hash = crypto.createHash('sha256');
-  for (const file of [...scripts, ...styles, path.join(dist, 'vendor', 'dogma-engine', 'esf_dogma_engine.js')]) {
+  const vendored = [['dogma-engine', 'esf_dogma_engine.js'], ['discord-sdk', 'embedded-app-sdk.js']]
+    .map((parts) => path.join(dist, 'vendor', ...parts));
+  for (const file of [...scripts, ...styles, ...vendored]) {
     hash.update(await fsp.readFile(file).catch(() => ''));
   }
   const version = `${release}-${hash.digest('hex').slice(0, 8)}`;

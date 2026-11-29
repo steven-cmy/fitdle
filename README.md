@@ -66,6 +66,20 @@ location / {
 
 Health check: `GET /api/v1/health`. If you only see trainee mode, check `/api/v1/meta` and the container logs.
 
+### Discord Activity
+
+A deployment can also be started as a Discord Activity: the host launches it in a voice channel, plays trainee mode, and shares the screen with everyone else. There is no EVE sign-in there. Enable Activities for your application in the [Discord Developer Portal](https://discord.com/developers/applications) and add these URL mappings, with `/` last:
+
+| Prefix | Target |
+| --- | --- |
+| `/zkb` | `zkillboard.com` |
+| `/esi` | `esi.evetech.net` |
+| `/images` | `images.evetech.net` |
+| `/sde` | `sde.evetech.net` |
+| `/` | `your-domain` |
+
+The reverse proxy must pass the `Content-Security-Policy` header of the service through and must not add `X-Frame-Options`.
+
 ## Development
 
 Node 24+. The front end is plain ES modules with no bundler; the back end in `server/` is Fastify + SQLite.

@@ -3005,7 +3005,7 @@ test('API contact is optional, validated and never shipped with the repository',
     assert.equal(site(url), '', url);
   }
   assert.equal(publicSite(undefined), '');
-  assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'main.js'), 'utf8').includes('site: publicSite(location)'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js', 'main.js'), 'utf8').includes('site: publicSite(new URL(publicHref()))'));
   assert.equal(parseContact('  ops@example.test '), 'ops@example.test');
   assert.equal(parseContact(undefined), '');
   for (const bad of ['a\r\nX-Evil: 1', 'a) b', '邮箱', 'x'.repeat(101), 'a;b']) assert.throws(() => parseContact(bad), /API_CONTACT/);

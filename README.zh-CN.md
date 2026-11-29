@@ -66,6 +66,20 @@ location / {
 
 健康检查：`GET /api/v1/health`。只显示见习模式的话，先看 `/api/v1/meta` 和容器日志。
 
+### Discord 活动
+
+部署好的站点也可以作为 Discord 活动启动：主持人在语音频道启动活动，玩见习模式，其他人通过屏幕共享观看。活动里没有 EVE 登录。在 [Discord 开发者后台](https://discord.com/developers/applications) 为应用开启 Activities，并添加下面的 URL 映射，`/` 放在最后：
+
+| Prefix | Target |
+| --- | --- |
+| `/zkb` | `zkillboard.com` |
+| `/esi` | `esi.evetech.net` |
+| `/images` | `images.evetech.net` |
+| `/sde` | `sde.evetech.net` |
+| `/` | `你的域名` |
+
+反代需要原样传递服务返回的 `Content-Security-Policy` 头，并且不要自己添加 `X-Frame-Options`。
+
 ## 开发
 
 Node 24+。前端是原生 ES modules，没有打包器；后端在 `server/`，Fastify + SQLite。

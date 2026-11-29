@@ -1,0 +1,5 @@
+{
+  "updatedAt": "2026-11-29T02:16:40.856Z",
+  "embeddedAppSdk": "2.5.0",
+  "source": "npm @discord/embedded-app-sdk, bundled with esbuild@0.28.2"
+}

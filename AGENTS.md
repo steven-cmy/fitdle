@@ -86,8 +86,8 @@ translation [README.zh-CN.md](README.zh-CN.md).
   pools, links, data version, SDE release/build, zKill snapshot, version and
   optional `apiBase` (only when `API_ORIGIN` differs from `PUBLIC_ORIGIN`).
 - `data/catalog.json`, `data/refs/*.json`, `data/killpool.json` are generated.
-- `dist/` contains authored `js/`, `styles/`, `assets/`, generated `data/`, and
-  `vendor/dogma-engine/`.
+- `dist/` contains authored `js/`, `styles/`, `assets/`, generated `data/`,
+  `vendor/dogma-engine/` and `vendor/discord-sdk/`.
 - Build-time configuration lives in ignored `.env` (see `.env.example`), with
   environment variables taking precedence. The Node service loads the same root
   `.env`; `PUBLIC_ORIGIN` / optional `API_ORIGIN` derive callback, CORS, cookie
@@ -815,6 +815,39 @@ and goes on.
   generic description.
 - Do not delete old registry tags automatically.
 
+## Discord Activity
+
+Phase one: only the host launches the Activity in a voice channel and plays
+offline; others watch through Discord screen sharing. Gameplay is unchanged and
+the service has no Discord code (no OAuth, no token exchange, cookies untouched).
+
+- One `dist/` serves both. Activity mode exists only when the address has
+  Discord's `frame_id` parameter (`js/activity.js`). Without it the SDK is not
+  loaded and the site and GitHub Pages behave as before. Never import the SDK
+  statically.
+- `startActivity` runs before the first third-party request: it loads
+  `vendor/discord-sdk/` (`npm run update:discord-sdk`), calls
+  `patchUrlMappings` (with `patchSrcAttributes` for images) and, on
+  `<application id>.discordsays.com`, creates `DiscordSDK` for the handshake
+  without waiting for it. The manifest keeps the public addresses; never rewrite
+  them to the prefixes.
+- Developer portal URL mappings, shortest prefix last:
+  `/zkb` → `zkillboard.com`, `/esi` → `esi.evetech.net`,
+  `/images` → `images.evetech.net`, `/sde` → `sde.evetech.net`,
+  `/` → `fitdle.itworks.cc` (the all-in-one deployment). A new third-party
+  host that the page requests needs an entry in `MAPPED_SERVICES` and the portal,
+  and no path of the site may start with one of these prefixes.
+- An Activity offers no EVE sign-in (`ssoAvailable` is false), so it is the
+  trainee desk; Daily and multiplayer say the site is offline only.
+- Full page loads keep Discord's query parameters (the SDK requires them): build
+  new addresses from `location.href`, or use `activityHomeHref`.
+- Share links, the legal notice and the ESI site identifier use the canonical
+  address there, not the private `discordsays.com` one.
+- The service sends `Content-Security-Policy: frame-ancestors` for itself,
+  `discord.com` and `discordsays.com` with their subdomains, and no
+  `X-Frame-Options`.
+- External links do not open inside an Activity; `openExternalLink` is not wired.
+
 ## Runtime API caching
 
 - The economy/`ZKILLBOARD` category uses the real target kill value plus cached
@@ -893,6 +926,7 @@ npm run build:killpool    # fallback KB pool + zKill server date
 npm run fetch:usage       # ship usage file from the data branch
 npm run build             # data + dist
 npm run update:dogma      # vendor latest EVE Ship Fit engine/SDE
+npm run update:discord-sdk # vendor the Discord SDK bundle (Activity mode)
 ```
 
 `build:killpool` reads the catalog, so on a fresh checkout run `prepare:sde`,

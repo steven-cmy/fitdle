@@ -42,6 +42,18 @@ function loggerOptions(logStream) {
 const HEALTH_PATH = '/api/v1/health';
 
 /**
+ * Who may frame the pages: the service itself, and the Discord client together
+ * with the proxy origin it loads an Activity from. Every ancestor must match.
+ */
+const FRAME_ANCESTORS = [
+  "'self'",
+  'https://discord.com',
+  'https://*.discord.com',
+  'https://discordsays.com',
+  'https://*.discordsays.com',
+].join(' ');
+
+/**
  * The container health check asks every 30 seconds: its request lines are left
  * out while it succeeds. The first line is written before the outcome is known,
  * so a failed check writes both lines when it completes.
@@ -101,7 +113,8 @@ export async function buildApp({ logStream = null } = {}) {
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    // No X-Frame-Options beside this: it cannot allow another origin.
+    reply.header('Content-Security-Policy', `frame-ancestors ${FRAME_ANCESTORS}`);
     const origin = String(request.headers.origin || '');
     if (origin && config.allowedOrigins.length && !config.allowedOrigins.includes(origin)) {
       reply.code(403).send({ error: 'origin-not-allowed' });
