@@ -20,7 +20,7 @@
     "serve:source": "node scripts/serve.mjs --root .",
     "server:start": "node server/src/index.mjs",
     "stats:difficulty": "node server/src/difficulty-report.mjs",
-    "test": "node tests/game.test.mjs && node tests/activity.test.mjs && node tests/legal-pages.test.mjs && node tests/multiplayer.test.mjs && node tests/sde-api.test.mjs && node tests/run-sync.test.mjs && node tests/ship-query.test.mjs && node tests/ship-usage.test.mjs && node tests/release.test.mjs",
+    "test": "node tests/game.test.mjs && node tests/activity.test.mjs && node tests/type-images.test.mjs && node tests/legal-pages.test.mjs && node tests/multiplayer.test.mjs && node tests/sde-api.test.mjs && node tests/run-sync.test.mjs && node tests/ship-query.test.mjs && node tests/ship-usage.test.mjs && node tests/release.test.mjs",
     "test:server": "npm test --prefix server"
   },
   "engines": {

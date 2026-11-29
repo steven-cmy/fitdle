@@ -1,4 +1,5 @@
 import { activityHomeHref, isActivity, startActivity } from './activity.js';
+import { watchTypeImages } from './type-images.js';
 import {
   ATTEMPT_LIMIT,
   buildGuessResult,
@@ -6417,6 +6418,7 @@ async function boot() {
     state.manifest = manifest;
     // Before the first third-party request or image.
     if (ACTIVITY) await startActivity(manifest).catch((error) => debugLog('discord activity', error));
+    watchTypeImages(document);
     renderBootLogos();
     await loadClaimDepartments();
     state.dataVersionKey = `${manifest.dataVersion}:${manifest.clueVersion || 1}`;

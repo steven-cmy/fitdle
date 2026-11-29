@@ -896,6 +896,15 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   custom User-Agent or CORS-safe X-User-Agent, so build scripts carry the
   descriptive User-Agent instead.
 
+## Type images
+
+- Item and hull images go through `js/type-images.js`, one capture listener for
+  load errors below the document. Not every type has every variation: a failed
+  `icon` tries `bp`, then `bpc` (blueprints have no `icon`), a failed `render`
+  tries `icon` (a few hulls have no `render`). When all fail, the same list is
+  tried again after each delay in `RETRY_DELAYS_MS`; only after the last one does
+  the image's own `onerror` run. Portraits and logos are not covered.
+
 ## Stats and reset
 
 - The profile record comes from the service; practice has no record.
