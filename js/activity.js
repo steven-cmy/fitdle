@@ -57,16 +57,20 @@ const loadSdk = () => import(new URL(`../vendor/discord-sdk/embedded-app-sdk.js$
 /**
  * Discord's frame neither opens tabs nor leaves the site, so a click on a link
  * to another origin is handed to `open`. Links of the site itself are left alone.
+ * One listener covers every link, also those added later; the middle button
+ * arrives as auxclick.
  */
 export function openExternalLinks(doc, origin, open) {
-  doc.addEventListener('click', (event) => {
+  const handle = (event) => {
+    if (event.type === 'auxclick' && event.button !== 1) return;
     const href = event.target?.closest?.('a[href]')?.href;
     if (!href) return;
     const url = new URL(href, origin);
     if (!/^https?:$/.test(url.protocol) || url.origin === origin) return;
     event.preventDefault();
     open(url.href);
-  }, true);
+  };
+  for (const type of ['click', 'auxclick']) doc.addEventListener(type, handle, true);
 }
 
 const MINI_SCREEN = `
@@ -103,6 +107,29 @@ export function addMiniScreen(doc, readClock = () => '', every = setInterval) {
   return screen;
 }
 
+/** Start the handshake with the Discord client and hand it every external link. */
+function connectDiscord(DiscordSDK) {
+  const clientId = activityClientId(location.hostname);
+  if (!clientId) return;
+  // The SDK would otherwise forward every console message to the Discord client.
+  const sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+  openExternalLinks(document, location.origin, (url) => {
+    // The address is not logged: it may name the answer.
+    sdk.commands.openExternalLink({ url }).catch(() => console.warn('Discord did not open the link'));
+  });
+}
+
+/**
+ * For the pages outside the app (terms, privacy). They request nothing from
+ * third parties, so only their links need Discord.
+ */
+export async function startActivityLinks({ load = loadSdk } = {}) {
+  if (!activityClientId(location.hostname)) return;
+  forgetOwnReferrer(document, location.origin);
+  const { DiscordSDK } = await load();
+  connectDiscord(DiscordSDK);
+}
+
 /**
  * Route third-party requests and images through the Discord proxy, then start
  * the handshake with the Discord client. Nothing waits for its answer: the
@@ -113,12 +140,5 @@ export async function startActivity(manifest, { load = loadSdk } = {}) {
   const { DiscordSDK, patchUrlMappings } = await load();
   // Images are set through src attributes, which are rewritten only on request.
   patchUrlMappings(activityUrlMappings(manifest), { patchSrcAttributes: true });
-  const clientId = activityClientId(location.hostname);
-  // The SDK would otherwise forward every console message to the Discord client.
-  if (!clientId) return;
-  const sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
-  openExternalLinks(document, location.origin, (url) => {
-    // The address is not logged: it may name the answer.
-    sdk.commands.openExternalLink({ url }).catch(() => console.warn('Discord did not open the link'));
-  });
+  connectDiscord(DiscordSDK);
 }

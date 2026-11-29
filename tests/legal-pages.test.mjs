@@ -54,6 +54,8 @@ function openPage({ stored = null, languages = ['en-US'], hash = '', search = ''
     navigator: { languages },
     URLSearchParams,
     addEventListener() {},
+    // The module cannot be imported here; the page only warns then.
+    console: { warn() {} },
   });
   return {
     shown: docs.filter((doc) => !doc.hidden).map((doc) => doc.dataset.doc),
@@ -79,6 +81,14 @@ test('inside an Activity the links of the page keep Discord parameters', () => {
   assert.deepEqual(openPage({ search: '?frame_id=f&guild_id=2' }).links, [
     './?frame_id=f&guild_id=2', 'privacy.html?frame_id=f&guild_id=2',
   ]);
+});
+
+test('only inside an Activity the page loads the link module, versioned by the build', () => {
+  const script = renderLegalPage('terms', OPTIONS).split('<script>')[1].split('</script>')[0];
+  assert.match(script, /if \(new URLSearchParams\(location\.search\)\.has\('frame_id'\)\) \{[^]*import\('\.\/js\/activity\.js'\)[^]*startActivityLinks\(\)/);
+  for (const page of LEGAL_PAGES) {
+    assert.match(read(`dist/${page}.html`), /import\('\.\/js\/activity\.js\?v=[\w.-]+'\)/, page);
+  }
 });
 
 test('the build writes the pages and the footer links to them', () => {

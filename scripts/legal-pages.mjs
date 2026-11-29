@@ -13,7 +13,7 @@ import { LOCALES } from '../js/i18n.js';
 
 export const LEGAL_PAGES = ['terms', 'privacy'];
 export const LEGAL_LANGS = ['en', 'zh'];
-const UPDATED = '2026-11-28';
+const UPDATED = '2026-11-29';
 
 /** Shown above the English text to readers of the other interface languages. */
 export const ENGLISH_ONLY_NOTES = {
@@ -177,7 +177,7 @@ const DOCUMENTS = {
           'Cloudflare carries the traffic of the maintainer’s online deployment and may add its Cloudflare Insights script, which measures page visits and performance. GitHub hosts the static copy and receives the requests made to it. Each of these services processes data under its own privacy policy and may do so in other countries.',
         ]],
         ['Discord Activity', [
-          'FITDLE does not ask for Discord authorisation and does not collect or store your Discord identity, messages, voice or server data. The Activity uses Discord’s embedded app SDK only to connect to the Discord client, and offers no EVE sign-in. Requests made inside the Activity pass through Discord’s proxy. The page address contains Discord launch parameters; the service does not use them beyond recognising Activity mode, and its request logs leave query strings out. Discord handles data under its own privacy policy.',
+          'FITDLE does not ask for Discord authorisation and does not collect or store your Discord identity, messages, voice or server data. The Activity uses Discord’s embedded app SDK only to connect to the Discord client and to open external links: when you follow such a link there, its address is passed to Discord. The Activity offers no EVE sign-in. Requests made inside the Activity pass through Discord’s proxy. The page address contains Discord launch parameters; the service does not use them beyond recognising Activity mode, and its request logs leave query strings out. Discord handles data under its own privacy policy.',
         ]],
         ['Why data is used and whether it is shared', [
           'Data is used to sign you in, run the game and rooms, show your results, tune difficulty and protect the service. It is not sold or used for advertising. Apart from what other players see in rooms and the third-party services described above, it is disclosed only if the law requires it.',
@@ -256,7 +256,7 @@ const DOCUMENTS = {
           '维护者在线部署的流量经由 Cloudflare，Cloudflare 可能在页面中加入用于统计访问量和性能的 Cloudflare Insights 脚本。静态版本由 GitHub 托管，对它的请求由 GitHub 接收。上述服务按各自的隐私政策处理数据，处理地点可能位于其他国家或地区。',
         ]],
         ['Discord 活动', [
-          'FITDLE 不请求 Discord 授权，不收集或保存你的 Discord 身份、消息、语音或服务器数据。活动模式只用 Discord 嵌入式应用 SDK 与 Discord 客户端建立连接，并且不提供 EVE 登录。活动内发出的请求会经过 Discord 的代理。页面地址带有 Discord 的启动参数，本服务除识别活动模式外不使用它们，请求日志也不记录查询参数。Discord 按其自身的隐私政策处理数据。',
+          'FITDLE 不请求 Discord 授权，不收集或保存你的 Discord 身份、消息、语音或服务器数据。活动模式只用 Discord 嵌入式应用 SDK 与 Discord 客户端建立连接和打开外部链接：在活动中点击外部链接时，链接地址会交给 Discord。活动中不提供 EVE 登录。活动内发出的请求会经过 Discord 的代理。页面地址带有 Discord 的启动参数，本服务除识别活动模式外不使用它们，请求日志也不记录查询参数。Discord 按其自身的隐私政策处理数据。',
         ]],
         ['数据用途与共享', [
           '数据用于让你登录、运行游戏和房间、显示战绩、调整难度和保护服务。不出售数据，也不用于广告。除房间内其他玩家可见的内容和上述第三方服务外，仅在法律要求时披露。',
@@ -317,7 +317,8 @@ ${doc.sections.map(([heading, blocks]) => `<h2>${escapeHtml(heading)}</h2>\n${bl
 /**
  * One page. Without scripts both languages are shown. The script shows one,
  * following the app's language, and inside a Discord Activity keeps the query
- * Discord opened the frame with on links that stay in the frame.
+ * Discord opened the frame with on links that stay in the frame and loads the
+ * module that opens the other links through Discord.
  */
 export function renderLegalPage(kind, { siteUrl, issuesUrl }) {
   const site = String(siteUrl).replace(/\/+$/, '');
@@ -392,6 +393,9 @@ ${LEGAL_LANGS.map((lang) => body(kind, lang, { siteUrl: site, issuesUrl })).join
     for (const link of document.querySelectorAll('[data-app], [data-keep]')) {
       link.href = link.getAttribute('href') + location.search;
     }
+    import('./js/activity.js')
+      .then((activity) => activity.startActivityLinks())
+      .catch(() => console.warn('Discord links are unavailable'));
   }
 })();
 </script>

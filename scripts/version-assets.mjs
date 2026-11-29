@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { LEGAL_PAGES } from './legal-pages.mjs';
 
 const IMPORT = /(\b(?:from|import)\s*\(?\s*)(['"])(\.{1,2}\/[^'"?]+\.js)\2/g;
 
@@ -48,5 +49,11 @@ export async function versionAssets(dist, release) {
   }
   const index = path.join(dist, 'index.html');
   await fsp.writeFile(index, versionHtml(await fsp.readFile(index, 'utf8'), version));
+  // The legal pages import a module from their inline script.
+  for (const page of LEGAL_PAGES) {
+    const file = path.join(dist, `${page}.html`);
+    const html = await fsp.readFile(file, 'utf8').catch(() => null);
+    if (html !== null) await fsp.writeFile(file, versionImports(html, version));
+  }
   return version;
 }
