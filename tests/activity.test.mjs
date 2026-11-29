@@ -15,6 +15,7 @@ import {
   isActivity,
   openExternalLinks,
   startActivity,
+  startActivityLinks,
 } from '../js/activity.js';
 import { roomRouteUrl } from '../js/rooms.js';
 
@@ -86,10 +87,18 @@ test('only links to other origins are handed to Discord', () => {
   const origin = 'https://1.discordsays.com';
   let click = null;
   const opened = [];
-  openExternalLinks({ addEventListener: (type, listener) => { click = listener; } }, origin, (url) => opened.push(url));
-  const press = (href) => {
+  const listeners = {};
+  openExternalLinks({ addEventListener: (type, listener, capture) => {
+    assert.equal(capture, true);
+    listeners[type] = listener;
+  } }, origin, (url) => opened.push(url));
+  assert.deepEqual(Object.keys(listeners), ['click', 'auxclick']);
+  click = listeners.click;
+  const press = (href, type = 'click', button = 0) => {
     let prevented = false;
-    click({
+    listeners[type]({
+      type,
+      button,
       target: { closest: () => (href === null ? null : { href }) },
       preventDefault: () => { prevented = true; },
     });
@@ -102,6 +111,61 @@ test('only links to other origins are handed to Discord', () => {
     assert.equal(press(href), false, String(href));
   }
   assert.deepEqual(opened, ['https://zkillboard.com/kill/1/', 'http://example.test/']);
+  // The middle button opens the link too; the right button keeps its menu.
+  assert.equal(press('https://example.test/middle', 'auxclick', 1), true);
+  assert.equal(press('https://example.test/right', 'auxclick', 2), false);
+  assert.equal(opened.at(-1), 'https://example.test/middle');
+});
+
+test('every link is a plain anchor the delegated listener can see', () => {
+  for (const file of fs.readdirSync(path.join(ROOT, 'js'), { recursive: true }).filter((name) => name.endsWith('.js'))) {
+    assert.doesNotMatch(read(`js/${file}`), /\bwindow\.open\b|(?<![\w.])open\(\s*['"`]http/, file);
+  }
+});
+
+test('a page outside the app greets Discord for its links only', async () => {
+  const host = '123456789012345678.discordsays.com';
+  const created = [];
+  const opened = [];
+  let loads = 0;
+  class DiscordSDK {
+    constructor(clientId) {
+      created.push(clientId);
+      this.commands = { openExternalLink: async ({ url }) => { opened.push(url); } };
+    }
+  }
+  const load = async () => {
+    loads += 1;
+    return { DiscordSDK, patchUrlMappings: () => assert.fail('no request is rewritten') };
+  };
+  const listeners = {};
+  const globals = {
+    location: { hostname: 'fitdle.test', origin: 'https://fitdle.test' },
+    document: { referrer: '', addEventListener: (type, listener) => { listeners[type] = listener; } },
+  };
+  const before = Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  for (const [name, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  try {
+    // A normal site that merely carries frame_id loads nothing.
+    await startActivityLinks({ load });
+    assert.equal(loads, 0);
+    Object.assign(globals.location, { hostname: host, origin: `https://${host}` });
+    await startActivityLinks({ load });
+    assert.deepEqual(created, ['123456789012345678']);
+    listeners.click({
+      type: 'click',
+      target: { closest: () => ({ href: 'https://example.test/repo/issues' }) },
+      preventDefault: () => {},
+    });
+    assert.deepEqual(opened, ['https://example.test/repo/issues']);
+  } finally {
+    for (const [name, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
 });
 
 test('the vendored SDK rewrites requests and images, then greets the Discord client', async () => {
@@ -174,6 +238,7 @@ test('the vendored SDK rewrites requests and images, then greets the Discord cli
     const link = `${manifest.zkillboard.baseUrl}/kill/1/`;
     let prevented = false;
     click({
+      type: 'click',
       target: { closest: () => ({ href: link }) },
       preventDefault: () => { prevented = true; },
     });

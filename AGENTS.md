@@ -849,7 +849,11 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
 - Discord's frame opens no external link: in an Activity one capture listener
   (`openExternalLinks`) hands every link to another origin to the SDK command
   `openExternalLink`; links of the site itself and the normal site are unchanged.
-  The terms and privacy pages load no SDK, so their external links stay dead there.
+  The listener is delegated (`click` and middle-button `auxclick`), so write
+  links as `<a href>`; never use `window.open`, which it cannot see.
+- The terms and privacy pages are separate documents: inside an Activity their
+  inline script imports `js/activity.js` (`startActivityLinks`: SDK handshake and
+  the same listener, no URL mappings). The build versions that import.
 
 - A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
   logos and bar without text (`addMiniScreen`, size query in
