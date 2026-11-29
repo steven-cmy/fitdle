@@ -846,7 +846,10 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
 - The service sends `Content-Security-Policy: frame-ancestors` for itself,
   `discord.com` and `discordsays.com` with their subdomains, and no
   `X-Frame-Options`.
-- External links do not open inside an Activity; `openExternalLink` is not wired.
+- Discord's frame opens no external link: in an Activity one capture listener
+  (`openExternalLinks`) hands every link to another origin to the SDK command
+  `openExternalLink`; links of the site itself and the normal site are unchanged.
+  The terms and privacy pages load no SDK, so their external links stay dead there.
 
 ## Runtime API caching
 

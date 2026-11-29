@@ -55,9 +55,24 @@ export function forgetOwnReferrer(doc, origin) {
 const loadSdk = () => import(new URL(`../vendor/discord-sdk/embedded-app-sdk.js${VERSION}`, import.meta.url).href);
 
 /**
+ * Discord's frame neither opens tabs nor leaves the site, so a click on a link
+ * to another origin is handed to `open`. Links of the site itself are left alone.
+ */
+export function openExternalLinks(doc, origin, open) {
+  doc.addEventListener('click', (event) => {
+    const href = event.target?.closest?.('a[href]')?.href;
+    if (!href) return;
+    const url = new URL(href, origin);
+    if (!/^https?:$/.test(url.protocol) || url.origin === origin) return;
+    event.preventDefault();
+    open(url.href);
+  }, true);
+}
+
+/**
  * Route third-party requests and images through the Discord proxy, then start
  * the handshake with the Discord client. Nothing waits for its answer: the
- * puzzle uses no Discord command.
+ * puzzle needs no Discord command. External links are opened through Discord.
  */
 export async function startActivity(manifest, { load = loadSdk } = {}) {
   forgetOwnReferrer(document, location.origin);
@@ -66,5 +81,10 @@ export async function startActivity(manifest, { load = loadSdk } = {}) {
   patchUrlMappings(activityUrlMappings(manifest), { patchSrcAttributes: true });
   const clientId = activityClientId(location.hostname);
   // The SDK would otherwise forward every console message to the Discord client.
-  if (clientId) new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+  if (!clientId) return;
+  const sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+  openExternalLinks(document, location.origin, (url) => {
+    // The address is not logged: it may name the answer.
+    sdk.commands.openExternalLink({ url }).catch(() => console.warn('Discord did not open the link'));
+  });
 }
