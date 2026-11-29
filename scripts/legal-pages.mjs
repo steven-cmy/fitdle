@@ -163,7 +163,7 @@ const DOCUMENTS = {
           'The site uses localStorage with names starting “fitdle:v1:”: language, font and display settings; the setting for killmails without a fit; puzzle progress; guesses not yet delivered to the service; and short-lived caches of public data (targets, zKillboard responses, names, item names and insurance prices). Some of these entries include your character name. They stay on your device; you can remove them by clearing the site data in your browser.',
         ]],
         ['Server logs', [
-          'The service logs requests for operation and troubleshooting: IP address, host, request method, path without the query string, status and response time, plus errors and basic room connection diagnostics. Paths may contain game run or room identifiers. Query strings, which can carry sign-in codes, are left out, and character names, chat and cookies are not deliberately written to these logs. How long logs are kept depends on the settings of the hosting server.',
+          'The service logs requests for operation and troubleshooting: IP address, host, request method, path without the query string, status and response time, plus errors and basic room connection diagnostics. Paths may contain game run or room identifiers. Query strings, which can carry sign-in codes, are left out, and character names, chat and cookies are not deliberately written to these logs. These logs, IP addresses included, appear only in the runtime output of the service. The maintainer’s online deployment does not retain them: they are not saved for later use.',
         ]],
         ['Third-party services', [
           'Your browser loads some data directly from other services, which therefore receive your IP address, browser details, usually the address of this site, and what is requested:',
@@ -192,7 +192,7 @@ const DOCUMENTS = {
           ],
         ]],
         ['Access and deletion', [
-          'There is no self-service account deletion. To ask for access to, correction of or deletion of your data, open an issue at {issues}. Issues are public: state only your character name and the request, and never include passwords or tokens. The maintainer may ask you to show that the character is yours. Copies in logs or backups may remain until they are overwritten.',
+          'There is no self-service account deletion. To ask for access to, correction of or deletion of your data, open an issue at {issues}. Issues are public: state only your character name and the request, and never include passwords or tokens. The maintainer may ask you to show that the character is yours. The maintainer’s online deployment keeps no backups of the database and does not retain server logs.',
         ]],
         ['Minors', [
           'The service is not directed at children and does not ask for anyone’s age. If you are a minor, use it only with the permission of a parent or guardian. A parent or guardian can request deletion as described above.',
@@ -242,7 +242,7 @@ const DOCUMENTS = {
           '本网站使用以“fitdle:v1:”开头的 localStorage 项目：语言、字体和显示设置；是否包含无装配击杀报告的设置；解题进度；尚未送达服务端的猜测；以及公开数据的短期缓存（目标、zKillboard 响应、名称、物品名称和保险价格）。其中部分项目包含你的角色名。这些数据留在你的设备上，清除浏览器中本网站的数据即可删除。',
         ]],
         ['服务器日志', [
-          '为运行和排查故障，服务端记录请求日志：IP 地址、主机名、请求方法、不含查询参数的路径、状态码和响应时间，以及错误信息和基本的房间连接诊断。路径中可能包含对局或房间标识。可能带有登录授权码的查询参数不会记录，也不会有意把角色名、聊天内容或 Cookie 写入这些日志。日志保留多久取决于托管服务器的设置。',
+          '为运行和排查故障，服务端记录请求日志：IP 地址、主机名、请求方法、不含查询参数的路径、状态码和响应时间，以及错误信息和基本的房间连接诊断。路径中可能包含对局或房间标识。可能带有登录授权码的查询参数不会记录，也不会有意把角色名、聊天内容或 Cookie 写入这些日志。这些日志（包括 IP 地址）只出现在服务的运行时输出中。维护者的在线部署不保留日志，不做持久保存。',
         ]],
         ['第三方服务', [
           '浏览器会直接向其他服务加载部分数据，这些服务因此会收到你的 IP 地址、浏览器信息、通常还有本网站地址以及请求的内容：',
@@ -271,7 +271,7 @@ const DOCUMENTS = {
           ],
         ]],
         ['查询与删除', [
-          '目前没有自助删除账号的功能。如需查询、更正或删除你的数据，请在 {issues} 提交 issue。issue 是公开的，请只写角色名和请求内容，不要写密码或令牌。维护者可能要求你证明该角色属于你。日志或备份中的副本可能保留到被覆盖为止。',
+          '目前没有自助删除账号的功能。如需查询、更正或删除你的数据，请在 {issues} 提交 issue。issue 是公开的，请只写角色名和请求内容，不要写密码或令牌。维护者可能要求你证明该角色属于你。维护者的在线部署不做数据库备份，也不保留服务器日志。',
         ]],
         ['未成年人', [
           '本服务并非面向儿童，也不询问任何人的年龄。未成年人请在父母或监护人同意后使用。父母或监护人可以按上述方式申请删除。',
