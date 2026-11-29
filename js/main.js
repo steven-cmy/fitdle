@@ -2175,6 +2175,17 @@ function copyrightHtml() {
     .replace('Fenris Creations', `<a href="${esc(fenris)}" target="_blank" rel="noopener noreferrer">Fenris Creations</a>`);
 }
 
+/**
+ * The terms and privacy pages. A browser opens them in a new tab, so the puzzle
+ * stays; an Activity has no tabs and loads them in its frame.
+ */
+function legalLinkHtml(page, label) {
+  const href = `${page}.html`;
+  return ACTIVITY
+    ? `<a href="${esc(activityHomeHref(location.href, href))}">${esc(label)}</a>`
+    : `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
+}
+
 function pilotStatsHtml() {
   const stats = state.profileStats || { dailyWins: 0, winStreak: 0, streaks: {} };
   const streaks = stats.streaks || {};
@@ -2509,6 +2520,8 @@ function renderShell() {
           <a class="repo-link" href="${esc(state.manifest.links?.repo || '#')}" target="_blank" rel="noopener noreferrer" data-tip="${esc(state.manifest.links?.repo || '')}">${esc(t('footer.source'))}</a>
           <a class="zkill-link" href="${esc(state.manifest.zkillboard.baseUrl)}" target="_blank" rel="noopener noreferrer">zKillboard</a>
           <a href="${esc(state.manifest.links?.eveDocs || '#')}" target="_blank" rel="noopener noreferrer">EVE SDE</a>
+          ${legalLinkHtml('terms', t('footer.terms'))}
+          ${legalLinkHtml('privacy', t('footer.privacy'))}
           ${footerVersionHtml()}
         </div>
       </footer>

@@ -40,6 +40,8 @@ function loggerOptions(logStream) {
 }
 
 const HEALTH_PATH = '/api/v1/health';
+/** Static documents of build-dist that also answer without their extension. */
+const LEGAL_PAGES = ['terms', 'privacy'];
 
 /**
  * Who may frame the pages: the service itself, and the Discord client together
@@ -191,6 +193,8 @@ export async function buildApp({ logStream = null } = {}) {
       // The plugin adds Accept-Encoding to Vary without dropping the CORS Origin.
       preCompressed: true,
     });
+    // The addresses without .html, as GitHub Pages serves them too.
+    for (const page of LEGAL_PAGES) app.get(`/${page}`, (request, reply) => reply.sendFile(`${page}.html`));
   } else {
     app.log.warn(`static directory not found: ${config.staticDir}`);
   }

@@ -64,6 +64,8 @@ location / {
 }
 ```
 
+The build writes the Terms of Service and the Privacy Policy to `terms.html` and `privacy.html`; the service also answers at `/terms` and `/privacy`. They are written for the maintainer's deployment, including its hosting and contact. If you run your own, edit [scripts/legal-pages.mjs](scripts/legal-pages.mjs) first.
+
 Health check: `GET /api/v1/health`. If you only see trainee mode, check `/api/v1/meta` and the container logs.
 
 ### Discord Activity

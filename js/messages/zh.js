@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': '版权信息',
   'footer.source': '源代码',
+  'footer.terms': '服务条款',
+  'footer.privacy': '隐私政策',
 
   'oneShot.kicker': '一次复核通过',
   'oneShot.title': '没有其他问题',

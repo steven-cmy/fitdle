@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': 'COPYRIGHT / MENTIONS LÉGALES',
   'footer.source': 'CODE SOURCE',
+  'footer.terms': 'CONDITIONS D’UTILISATION',
+  'footer.privacy': 'POLITIQUE DE CONFIDENTIALITÉ',
 
   'oneShot.kicker': 'APPROUVÉ AU PREMIER EXAMEN',
   'oneShot.title': 'PAS D’AUTRE QUESTION',

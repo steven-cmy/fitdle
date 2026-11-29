@@ -2014,6 +2014,8 @@ test('static files never leave the static root and only canonical paths are serv
   fs.writeFileSync(path.join(base, 'secret.txt'), 'OUTSIDE-THE-ROOT');
   fs.writeFileSync(path.join(root, 'index.html'), 'home');
   fs.writeFileSync(path.join(root, 'js', 'main.js'), 'inside');
+  fs.writeFileSync(path.join(root, 'terms.html'), 'terms page');
+  fs.writeFileSync(path.join(root, 'privacy.html'), 'privacy page');
   const previous = { staticDir: config.staticDir, allowedOrigins: config.allowedOrigins };
   config.staticDir = root;
   config.allowedOrigins = ['http://site.test'];
@@ -2044,6 +2046,14 @@ test('static files never leave the static root and only canonical paths are serv
     }
     assert.equal((await get('/js/main.js?v=1')).body, 'inside');
     assert.equal((await get('/')).body, 'home');
+    for (const page of ['terms', 'privacy']) {
+      for (const url of [`/${page}`, `/${page}.html`, `/${page}?frame_id=f`]) {
+        const response = await get(url);
+        assert.equal(response.status, 200, url);
+        assert.equal(response.body, `${page} page`, url);
+        assert.match(response.headers['content-type'], /text\/html/, url);
+      }
+    }
     // Caches must keep apart both the encoding and the allowed origin.
     const { headers } = await get('/js/main.js', { origin: 'http://site.test' });
     assert.match(headers.vary, /Origin/);

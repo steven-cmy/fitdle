@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { loadBuildEnv } from './build-env.mjs';
+import { LEGAL_PAGES, renderLegalPage } from './legal-pages.mjs';
 import { precompress } from './precompress.mjs';
 import { versionAssets } from './version-assets.mjs';
 import { LOCALES, MESSAGES } from '../js/i18n.js';
@@ -89,6 +90,12 @@ const indexHtml = (await fsp.readFile(path.join(ROOT, 'index.html'), 'utf8'))
   .replaceAll('__SITE_URL__', SITE_URL)
   .replaceAll('__IMAGE_BASE__', IMAGE_BASE);
 await fsp.writeFile(path.join(DIST, 'index.html'), indexHtml);
+
+const repoUrl = String(runtimeManifest?.links?.repo || '').replace(/\/+$/, '');
+for (const page of LEGAL_PAGES) {
+  const html = renderLegalPage(page, { siteUrl: SITE_URL, issuesUrl: `${repoUrl}/issues` });
+  await fsp.writeFile(path.join(DIST, `${page}.html`), html);
+}
 
 const shareImage = (key, locale) => `${SITE_URL}/assets/share/og-${key}-${locale}.png?v=5`;
 const OG_LOCALES = {

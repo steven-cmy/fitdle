@@ -1072,12 +1072,29 @@ container follows the same order.
   with Fenris Creations (formerly CCP hf.) and the deployed site URL as the site
   subject. Never embed the repository URL in the legal copy.
 
+## Terms and privacy pages
+
+- `scripts/legal-pages.mjs` holds the text; `build-dist` writes `dist/terms.html`
+  and `dist/privacy.html`. The service also answers `/terms` and `/privacy`
+  (GitHub Pages does so by itself). The pages are linked from the site footer; an
+  Activity loads them in its frame and keeps Discord's query parameters.
+- English and Chinese only. Other interface languages see the English text under a
+  note in their own language. Keep both versions saying the same.
+- The privacy text describes real behavior: a change to what is stored, logged,
+  kept, deleted, set as a cookie or in localStorage, or requested from a third
+  party updates it and its date in the same change.
+- Contact is the repository's issues page, taken from `manifest.links.repo`; this
+  is the one exception to keeping the repository URL out of legal copy. No e-mail
+  address.
+
 ## Footer
 
 - `v<version> · SDE <official buildNumber> · ZKILL <server date>`.
 - Use `manifest.sde.release`/`buildNumber` from the SDE API latest release,
   not dataVersion.
 - zKill snapshot uses the server `Date` header captured by `build:killpool`.
+- Terms of Service and Privacy Policy links follow the EVE SDE link
+  (`footer.terms`, `footer.privacy`).
 - Source link uses `manifest.links.repo` and is labelled with `footer.source`.
 - SDE link uses `manifest.links.eveDocs` (official documentation), not the SDE
   download URL.

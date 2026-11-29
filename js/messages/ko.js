@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': '저작권 / 법적 고지',
   'footer.source': '소스 코드',
+  'footer.terms': '이용약관',
+  'footer.privacy': '개인정보 처리방침',
 
   'oneShot.kicker': '1차 검토 승인',
   'oneShot.title': '추가 질문 없음',

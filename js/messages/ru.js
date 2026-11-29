@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': 'АВТОРСКИЕ ПРАВА / ПРАВОВАЯ ИНФОРМАЦИЯ',
   'footer.source': 'ИСХОДНЫЙ КОД',
+  'footer.terms': 'УСЛОВИЯ ИСПОЛЬЗОВАНИЯ',
+  'footer.privacy': 'ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ',
 
   'oneShot.kicker': 'УТВЕРЖДЕНО С ПЕРВОЙ ПРОВЕРКИ',
   'oneShot.title': 'ВОПРОСОВ БОЛЬШЕ НЕТ',

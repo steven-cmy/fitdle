@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': 'COPYRIGHT / LEGAL',
   'footer.source': 'SOURCE CODE',
+  'footer.terms': 'TERMS OF SERVICE',
+  'footer.privacy': 'PRIVACY POLICY',
 
   'oneShot.kicker': 'FIRST-PASS APPROVAL',
   'oneShot.title': 'NO FURTHER QUESTIONS',

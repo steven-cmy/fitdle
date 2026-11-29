@@ -187,6 +187,8 @@ export default {
 
   'footer.copyrightTitle': '著作権 / 法的情報',
   'footer.source': 'ソースコード',
+  'footer.terms': '利用規約',
+  'footer.privacy': 'プライバシーポリシー',
 
   'oneShot.kicker': '一発承認',
   'oneShot.title': '質問は以上です',

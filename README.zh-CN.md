@@ -64,6 +64,8 @@ location / {
 }
 ```
 
+构建会把服务条款和隐私政策写到 `terms.html` 和 `privacy.html`，服务端另外提供 `/terms` 和 `/privacy` 两个地址。内容是按维护者自己的部署写的，包括托管方式和联系渠道。自行部署前请先修改 [scripts/legal-pages.mjs](scripts/legal-pages.mjs)。
+
 健康检查：`GET /api/v1/health`。只显示见习模式的话，先看 `/api/v1/meta` 和容器日志。
 
 ### Discord 活动
