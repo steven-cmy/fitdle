@@ -851,6 +851,14 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   `openExternalLink`; links of the site itself and the normal site are unchanged.
   The terms and privacy pages load no SDK, so their external links stay dead there.
 
+- A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
+  logos and bar without text (`addMiniScreen`, size query in
+  `styles/photon.css`). CSS alone shows and hides it; nothing pauses or
+  reloads. The element exists only in Activity mode. While a Timed clock runs
+  (solo or race), the preview shows only that clock, in the page's own format, in
+  digits sized to the window; before the start and after the end it is the boot
+  screen again.
+
 ## Runtime API caching
 
 - The economy/`ZKILLBOARD` category uses the real target kill value plus cached
@@ -895,6 +903,15 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   it never calls ESI for module details. zKill browser requests cannot set a
   custom User-Agent or CORS-safe X-User-Agent, so build scripts carry the
   descriptive User-Agent instead.
+
+## Type images
+
+- Item and hull images go through `js/type-images.js`, one capture listener for
+  load errors below the document. Not every type has every variation: a failed
+  `icon` tries `bp`, then `bpc` (blueprints have no `icon`), a failed `render`
+  tries `icon` (a few hulls have no `render`). When all fail, the same list is
+  tried again after each delay in `RETRY_DELAYS_MS`; only after the last one does
+  the image's own `onerror` run. Portraits and logos are not covered.
 
 ## Stats and reset
 
