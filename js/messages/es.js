@@ -171,6 +171,10 @@ export default {
   'share.oneBody': 'Una revisión. Un casco confirmado. ¿Puedes igualarlo?',
   'share.lostTitle': 'Expediente elevado',
   'share.lostBody': 'Seis revisiones sin casco confirmado. El expediente se ha elevado. ¿Puedes hacerlo mejor?',
+  'share.freeTitle': 'FITDLE — Prácticas',
+  'share.freeDescription': 'Un expediente creado a partir de un informe de muertes elegido. Abre el enlace e identifica el casco.',
+  'share.timedTitle': 'FITDLE — Evaluación contrarreloj',
+  'share.timedDescription': 'Abre el enlace e identifica el casco contra el reloj.',
   'share.open': 'Abrir FITDLE',
   'share.tagline': 'Evaluación de siniestros de Pend Insurance',
 
@@ -187,6 +191,8 @@ export default {
 
   'footer.copyrightTitle': 'COPYRIGHT / LEGAL',
   'footer.source': 'CÓDIGO FUENTE',
+  'footer.terms': 'TÉRMINOS DEL SERVICIO',
+  'footer.privacy': 'POLÍTICA DE PRIVACIDAD',
 
   'oneShot.kicker': 'APROBADO A LA PRIMERA',
   'oneShot.title': 'NO HAY MÁS PREGUNTAS',

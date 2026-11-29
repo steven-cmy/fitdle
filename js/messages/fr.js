@@ -171,6 +171,10 @@ export default {
   'share.oneBody': 'Un examen. Une coque confirmée. Pouvez-vous faire aussi bien ?',
   'share.lostTitle': 'Dossier transmis',
   'share.lostBody': 'Six examens sans coque confirmée. Le dossier a été transmis. Pouvez-vous faire mieux ?',
+  'share.freeTitle': 'FITDLE — Entraînement',
+  'share.freeDescription': 'Un dossier tiré d’un rapport de victime choisi. Ouvrez le lien et identifiez la coque.',
+  'share.timedTitle': 'FITDLE — Évaluation chronométrée',
+  'share.timedDescription': 'Ouvrez le lien et identifiez la coque contre la montre.',
   'share.open': 'Ouvrir FITDLE',
   'share.tagline': 'Évaluation des sinistres Pend Insurance',
 
@@ -187,6 +191,8 @@ export default {
 
   'footer.copyrightTitle': 'COPYRIGHT / MENTIONS LÉGALES',
   'footer.source': 'CODE SOURCE',
+  'footer.terms': 'CONDITIONS D’UTILISATION',
+  'footer.privacy': 'POLITIQUE DE CONFIDENTIALITÉ',
 
   'oneShot.kicker': 'APPROUVÉ AU PREMIER EXAMEN',
   'oneShot.title': 'PAS D’AUTRE QUESTION',

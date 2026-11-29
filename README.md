@@ -64,7 +64,23 @@ location / {
 }
 ```
 
+The build writes the Terms of Service and the Privacy Policy to `terms.html` and `privacy.html`; the service also answers at `/terms` and `/privacy`. They are written for the maintainer's deployment, including its hosting and contact. If you run your own, edit [scripts/legal-pages.mjs](scripts/legal-pages.mjs) first.
+
 Health check: `GET /api/v1/health`. If you only see trainee mode, check `/api/v1/meta` and the container logs.
+
+### Discord Activity
+
+A deployment can also be started as a Discord Activity: the host launches it in a voice channel, plays trainee mode, and shares the screen with everyone else. There is no EVE sign-in there. Enable Activities for your application in the [Discord Developer Portal](https://discord.com/developers/applications) and add these URL mappings, with `/` last:
+
+| Prefix | Target |
+| --- | --- |
+| `/zkb` | `zkillboard.com` |
+| `/esi` | `esi.evetech.net` |
+| `/images` | `images.evetech.net` |
+| `/sde` | `sde.evetech.net` |
+| `/` | `your-domain` |
+
+The reverse proxy must pass the `Content-Security-Policy` header of the service through and must not add `X-Frame-Options`.
 
 ## Development
 

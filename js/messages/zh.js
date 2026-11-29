@@ -171,6 +171,10 @@ export default {
   'share.oneBody': '一次复核，一艘确认的船体。你能做到吗？',
   'share.lostTitle': '案卷升级',
   'share.lostBody': '六次复核仍未确认船体，案卷已升级。你能做得更好吗？',
+  'share.freeTitle': 'FITDLE — 见习评估',
+  'share.freeDescription': '根据指定击毁报告生成的案卷。打开链接，确认船体。',
+  'share.timedTitle': 'FITDLE — 计时评估',
+  'share.timedDescription': '打开链接，在计时中确认船体。',
   'share.open': '打开 FITDLE',
   'share.tagline': '彭德保险理赔评估',
 
@@ -187,6 +191,8 @@ export default {
 
   'footer.copyrightTitle': '版权信息',
   'footer.source': '源代码',
+  'footer.terms': '服务条款',
+  'footer.privacy': '隐私政策',
 
   'oneShot.kicker': '一次复核通过',
   'oneShot.title': '没有其他问题',

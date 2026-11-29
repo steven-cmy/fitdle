@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { loadBuildEnv } from './build-env.mjs';
+import { LEGAL_PAGES, renderLegalPage } from './legal-pages.mjs';
 import { precompress } from './precompress.mjs';
 import { versionAssets } from './version-assets.mjs';
 import { LOCALES, MESSAGES } from '../js/i18n.js';
@@ -25,7 +26,7 @@ if (!fs.existsSync(path.join(DATA, 'catalog.json'))) {
 await fsp.rm(DIST, { recursive: true, force: true });
 await fsp.mkdir(DIST, { recursive: true });
 
-for (const dir of ['js', 'styles', 'assets/fonts', 'assets/brand', 'assets/share', 'data', 'vendor/dogma-engine']) {
+for (const dir of ['js', 'styles', 'assets/fonts', 'assets/brand', 'assets/share', 'data', 'vendor/dogma-engine', 'vendor/discord-sdk']) {
   const source = path.join(ROOT, dir);
   if (!fs.existsSync(source)) continue;
   await fsp.cp(source, path.join(DIST, dir), { recursive: true });
@@ -90,6 +91,12 @@ const indexHtml = (await fsp.readFile(path.join(ROOT, 'index.html'), 'utf8'))
   .replaceAll('__IMAGE_BASE__', IMAGE_BASE);
 await fsp.writeFile(path.join(DIST, 'index.html'), indexHtml);
 
+const repoUrl = String(runtimeManifest?.links?.repo || '').replace(/\/+$/, '');
+for (const page of LEGAL_PAGES) {
+  const html = renderLegalPage(page, { siteUrl: SITE_URL, issuesUrl: `${repoUrl}/issues` });
+  await fsp.writeFile(path.join(DIST, `${page}.html`), html);
+}
+
 const shareImage = (key, locale) => `${SITE_URL}/assets/share/og-${key}-${locale}.png?v=5`;
 const OG_LOCALES = {
   en: 'en_US', de: 'de_DE', es: 'es_ES', fr: 'fr_FR',
@@ -100,7 +107,11 @@ const escapeHtml = (value) => String(value ?? '')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const fill = (template, vars = {}) => String(template || '')
   .replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? `{${key}}`));
-const message = (locale, key, vars = {}) => fill(MESSAGES[locale]?.[key] || MESSAGES.en[key] || key, vars);
+const message = (locale, key, vars = {}) => {
+  const template = MESSAGES[locale]?.[key] || MESSAGES.en[key];
+  if (!template) throw new Error(`Missing message: ${key}`);
+  return fill(template, vars);
+};
 
 const shareDir = path.join(DIST, 'share');
 await fsp.mkdir(shareDir, { recursive: true });

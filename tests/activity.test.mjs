@@ -1,0 +1,161 @@
+/**
+ * Discord Activity mode: detection, URL mappings through the vendored SDK, and
+ * full page loads that keep Discord's parameters.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import {
+  activityClientId,
+  activityHomeHref,
+  activityUrlMappings,
+  forgetOwnReferrer,
+  isActivity,
+  startActivity,
+} from '../js/activity.js';
+import { roomRouteUrl } from '../js/rooms.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const manifest = JSON.parse(read('data/manifest.json'));
+const DISCORD_QUERY = 'instance_id=i-1&platform=desktop&frame_id=f-1&guild_id=2&channel_id=3';
+
+test('only an address with frame_id is an Activity', () => {
+  assert.equal(isActivity(`?${DISCORD_QUERY}`), true);
+  for (const search of ['', '?claim=audit', '?kb=k1&instance_id=i-1', undefined]) {
+    assert.equal(isActivity(search), false, String(search));
+  }
+});
+
+test('URL mappings cover the third parties the page requests', () => {
+  assert.deepEqual(activityUrlMappings(manifest), [
+    { prefix: '/zkb', target: 'zkillboard.com' },
+    { prefix: '/esi', target: 'esi.evetech.net' },
+    { prefix: '/images', target: 'images.evetech.net' },
+    { prefix: '/sde', target: 'sde.evetech.net' },
+  ]);
+  assert.deepEqual(activityUrlMappings({}), []);
+  // The portal setup in the documents must match the code.
+  for (const file of ['AGENTS.md', 'README.md', 'README.zh-CN.md']) {
+    for (const { prefix, target } of activityUrlMappings(manifest)) {
+      assert.ok(read(file).includes(`\`${prefix}\``) && read(file).includes(`\`${target}\``), `${file} ${prefix}`);
+    }
+  }
+  // No file of the site may be shadowed by a mapping.
+  for (const { prefix } of activityUrlMappings(manifest)) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'dist', prefix)), false, prefix);
+  }
+});
+
+test('the client id comes from the Activity host name only', () => {
+  assert.equal(activityClientId('123456789012345678.discordsays.com'), '123456789012345678');
+  for (const host of ['fitdle.test', '127.0.0.1', 'discordsays.com', '1.discordsays.com.example.test', '']) {
+    assert.equal(activityClientId(host), '', host);
+  }
+});
+
+test('full page loads keep the parameters Discord added', () => {
+  const current = `https://1.discordsays.com/?${DISCORD_QUERY}&claim=audit&kb=k1&mode=practice`;
+  const home = new URL(activityHomeHref(current, 'https://1.discordsays.com/'));
+  assert.equal(home.pathname, '/');
+  assert.deepEqual(Object.fromEntries(home.searchParams), Object.fromEntries(new URLSearchParams(DISCORD_QUERY)));
+  // Outside an Activity the address is used as it is.
+  assert.equal(activityHomeHref('https://fitdle.test/?claim=audit', 'https://fitdle.test/'), 'https://fitdle.test/');
+  // The room route is derived from the current address and keeps them as well.
+  const seated = new URL(roomRouteUrl(current, 'AB12CD'));
+  assert.equal(seated.searchParams.get('frame_id'), 'f-1');
+  assert.equal(new URL(roomRouteUrl(seated.href, '')).searchParams.get('instance_id'), 'i-1');
+});
+
+test('a referrer naming the page itself is dropped', () => {
+  const doc = (referrer) => Object.create({ get referrer() { return referrer; } });
+  const own = doc('https://1.discordsays.com/?frame_id=f-1');
+  forgetOwnReferrer(own, 'https://1.discordsays.com');
+  assert.equal(own.referrer, '');
+  for (const referrer of ['https://discord.com/', '']) {
+    const kept = doc(referrer);
+    forgetOwnReferrer(kept, 'https://1.discordsays.com');
+    assert.equal(kept.referrer, referrer);
+  }
+});
+
+test('the vendored SDK rewrites requests and images, then greets the Discord client', async () => {
+  const host = '123456789012345678.discordsays.com';
+  const location = {
+    protocol: 'https:', host, hostname: host, origin: `https://${host}`, search: `?${DISCORD_QUERY}`,
+  };
+  const requests = [];
+  const messages = [];
+  class Element {
+    constructor(src) { this.src = src; this.tagName = 'IMG'; }
+    hasAttribute() { return true; }
+    getAttribute() { return this.src; }
+    setAttribute(name, value) { this.src = value; }
+    hasChildNodes() { return false; }
+  }
+  const images = [
+    new Element(`${manifest.images.baseUrl}/types/587/render?size=512`),
+    new Element('assets/brand/favicon.svg'),
+  ];
+  let observe = null;
+  const document = { referrer: 'https://discord.com/', querySelectorAll: () => images };
+  const globals = {
+    location,
+    document,
+    window: {
+      location,
+      document,
+      fetch: async (input) => { requests.push(String(input)); },
+      parent: { postMessage: (data, origin) => messages.push({ data, origin }) },
+      addEventListener: () => {},
+    },
+    HTMLElement: Element,
+    MutationObserver: class {
+      constructor(callback) { observe = callback; }
+      observe() {}
+    },
+    XMLHttpRequest: class { open() {} },
+  };
+  const before = Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  for (const [name, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  try {
+    await startActivity(manifest);
+    const cases = [
+      [`${manifest.zkillboard.baseUrl}/api/killID/1/`, '/zkb/api/killID/1/'],
+      [`${manifest.esi.baseUrl}/characters/1?compatibility_date=2026-01-01`, '/esi/characters/1?compatibility_date=2026-01-01'],
+      [`${manifest.sde.apiBase}/latest/types/34.json`, '/sde/tranquility/latest/types/34.json'],
+      ['/api/v1/meta', '/api/v1/meta'],
+    ];
+    for (const [url] of cases) await window.fetch(url);
+    assert.deepEqual(requests, cases.map(([, mapped]) => `https://${host}${mapped}`));
+    assert.equal(images[0].src, `https://${host}/images/types/587/render?size=512`);
+    assert.equal(images[1].src, 'assets/brand/favicon.svg');
+    const later = new Element(`${manifest.images.baseUrl}/corporations/1000113/logo?size=128`);
+    observe([{ type: 'childList', addedNodes: [later] }]);
+    assert.equal(later.src, `https://${host}/images/corporations/1000113/logo?size=128`);
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].origin, 'https://discord.com/');
+    const [, handshake] = messages[0].data;
+    assert.equal(handshake.client_id, '123456789012345678');
+    assert.equal(handshake.frame_id, 'f-1');
+  } finally {
+    for (const [name, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  }
+});
+
+test('the SDK is shipped and loaded in Activity mode only', () => {
+  const main = read('js/main.js');
+  assert.match(main, /if \(ACTIVITY\) await startActivity\(manifest\)/);
+  assert.match(main, /return !ACTIVITY && Boolean\(state\.meta\?\.features\?\.sso\)/);
+  for (const file of fs.readdirSync(path.join(ROOT, 'js')).filter((name) => name.endsWith('.js'))) {
+    assert.doesNotMatch(read(`js/${file}`), /(from|import)\s*['"][^'"]*discord-sdk/, file);
+  }
+  assert.equal(read('index.html').includes('discord'), false);
+  assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'vendor', 'discord-sdk', 'embedded-app-sdk.js')));
+});

@@ -171,6 +171,10 @@ export default {
   'share.oneBody': 'One review pass. One confirmed hull. Can you match it?',
   'share.lostTitle': 'Claim escalated',
   'share.lostBody': 'Six review passes, no confirmed hull. The file has been escalated. Can you do better?',
+  'share.freeTitle': 'FITDLE — Trainee review',
+  'share.freeDescription': 'A claim file built from a chosen killmail. Open the link and identify the hull.',
+  'share.timedTitle': 'FITDLE — Timed assessment',
+  'share.timedDescription': 'Open the link and identify the hull against the clock.',
   'share.open': 'Open FITDLE',
   'share.tagline': 'Pend Insurance claims assessment',
 
@@ -187,6 +191,8 @@ export default {
 
   'footer.copyrightTitle': 'COPYRIGHT / LEGAL',
   'footer.source': 'SOURCE CODE',
+  'footer.terms': 'TERMS OF SERVICE',
+  'footer.privacy': 'PRIVACY POLICY',
 
   'oneShot.kicker': 'FIRST-PASS APPROVAL',
   'oneShot.title': 'NO FURTHER QUESTIONS',

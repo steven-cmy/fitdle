@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
@@ -39,6 +39,41 @@ function loggerOptions(logStream) {
   };
 }
 
+const HEALTH_PATH = '/api/v1/health';
+/** Static documents of build-dist that also answer without their extension. */
+const LEGAL_PAGES = ['terms', 'privacy'];
+
+/**
+ * Who may frame the pages: the service itself, and the Discord client together
+ * with the proxy origin it loads an Activity from. Every ancestor must match.
+ */
+const FRAME_ANCESTORS = [
+  "'self'",
+  'https://discord.com',
+  'https://*.discord.com',
+  'https://discordsays.com',
+  'https://*.discordsays.com',
+].join(' ');
+
+/**
+ * The container health check asks every 30 seconds: its request lines are left
+ * out while it succeeds. The first line is written before the outcome is known,
+ * so a failed check writes both lines when it completes.
+ */
+class QuietHealthLogController extends LogController {
+  incomingRequest(request, reply, metadata) {
+    if (request.routeOptions.url !== HEALTH_PATH) super.incomingRequest(request, reply, metadata);
+  }
+
+  requestCompleted(error, request, reply, metadata) {
+    if (request.routeOptions.url === HEALTH_PATH) {
+      if (!error && reply.statusCode >= 200 && reply.statusCode < 300) return;
+      super.incomingRequest(request, reply, metadata);
+    }
+    super.requestCompleted(error, request, reply, metadata);
+  }
+}
+
 /**
  * Fastify logs one "Server listening at" line per network interface and has no
  * switch for it; the service writes its own single line instead.
@@ -68,6 +103,7 @@ function assetVersion() {
 export async function buildApp({ logStream = null } = {}) {
   const app = Fastify({
     logger: loggerOptions(logStream),
+    logController: new QuietHealthLogController(),
     trustProxy: true,
     bodyLimit: 256 * 1024,
   });
@@ -79,7 +115,8 @@ export async function buildApp({ logStream = null } = {}) {
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    // No X-Frame-Options beside this: it cannot allow another origin.
+    reply.header('Content-Security-Policy', `frame-ancestors ${FRAME_ANCESTORS}`);
     const origin = String(request.headers.origin || '');
     if (origin && config.allowedOrigins.length && !config.allowedOrigins.includes(origin)) {
       reply.code(403).send({ error: 'origin-not-allowed' });
@@ -98,7 +135,7 @@ export async function buildApp({ logStream = null } = {}) {
     }
   });
 
-  app.get('/api/v1/health', async () => ({ ok: true, now: Date.now() }));
+  app.get(HEALTH_PATH, async () => ({ ok: true, now: Date.now() }));
   app.get('/api/v1/meta', async () => {
     const now = new Date();
     const day = gameDateKey(now, config.gameDayStartMinutes);
@@ -156,6 +193,8 @@ export async function buildApp({ logStream = null } = {}) {
       // The plugin adds Accept-Encoding to Vary without dropping the CORS Origin.
       preCompressed: true,
     });
+    // The addresses without .html, as GitHub Pages serves them too.
+    for (const page of LEGAL_PAGES) app.get(`/${page}`, (request, reply) => reply.sendFile(`${page}.html`));
   } else {
     app.log.warn(`static directory not found: ${config.staticDir}`);
   }

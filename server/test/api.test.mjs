@@ -1327,6 +1327,45 @@ test('logs carry paths without query strings', async () => {
   assert.equal(/SECRET|ops@example/.test(text), false);
 });
 
+test('only failed health checks are written to the request log', async () => {
+  const lines = [];
+  const logged = await buildApp({ logStream: { write: (line) => lines.push(JSON.parse(line)) } });
+  const requestLines = async (options) => {
+    lines.length = 0;
+    const response = await logged.inject({ method: 'GET', ...options });
+    await new Promise((resolve) => setImmediate(resolve));
+    return {
+      status: response.statusCode,
+      messages: lines.filter((line) => line.reqId).map((line) => line.msg),
+      lines: [...lines],
+    };
+  };
+  for (const options of [{ url: '/api/v1/health' }, { url: '/api/v1/health?x=1' }, { method: 'HEAD', url: '/api/v1/health' }]) {
+    const quiet = await requestLines(options);
+    assert.equal(quiet.status, 200);
+    assert.deepEqual(quiet.messages, [], options.url);
+  }
+  const other = await requestLines({ url: '/api/v1/meta' });
+  assert.deepEqual(other.messages, ['incoming request', 'request completed']);
+
+  const allowed = config.allowedOrigins;
+  config.allowedOrigins = ['https://allowed.example'];
+  try {
+    const refused = await requestLines({
+      url: '/api/v1/health?x=SECRETQUERY',
+      headers: { origin: 'https://other.example' },
+    });
+    assert.equal(refused.status, 403);
+    assert.deepEqual(refused.messages, ['incoming request', 'request completed']);
+    assert.equal(refused.lines[0].req.url, '/api/v1/health');
+    assert.equal(refused.lines[1].res.statusCode, 403);
+    assert.equal(JSON.stringify(refused.lines).includes('SECRET'), false);
+  } finally {
+    config.allowedOrigins = allowed;
+    await logged.close();
+  }
+});
+
 test('startup lines summarise settings without secrets', async () => {
   const { startupLines } = await import('../src/startup.mjs');
   const text = startupLines({
@@ -1393,12 +1432,19 @@ test('startup warns when the usage file is stale or undated', async () => {
 });
 
 test('security headers are present on pages, assets and API answers', async () => {
-  for (const url of ['/', '/api/v1/meta', '/data/manifest.json', '/api/v1/none']) {
+  for (const url of ['/', '/share/3/en.html', '/js/main.js', '/api/v1/meta', '/data/manifest.json', '/api/v1/none']) {
     const { headers } = await app.inject({ method: 'GET', url });
     assert.equal(headers['x-content-type-options'], 'nosniff', url);
     assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', url);
-    assert.equal(headers['x-frame-options'], 'SAMEORIGIN', url);
-    assert.equal(headers['content-security-policy'], undefined, url);
+    assert.equal(headers['x-frame-options'], undefined, url);
+    // The complete list: only the service itself and Discord may frame the pages.
+    assert.equal(headers['content-security-policy'], [
+      "frame-ancestors 'self'",
+      'https://discord.com',
+      'https://*.discord.com',
+      'https://discordsays.com',
+      'https://*.discordsays.com',
+    ].join(' '), url);
   }
 });
 
@@ -1968,6 +2014,8 @@ test('static files never leave the static root and only canonical paths are serv
   fs.writeFileSync(path.join(base, 'secret.txt'), 'OUTSIDE-THE-ROOT');
   fs.writeFileSync(path.join(root, 'index.html'), 'home');
   fs.writeFileSync(path.join(root, 'js', 'main.js'), 'inside');
+  fs.writeFileSync(path.join(root, 'terms.html'), 'terms page');
+  fs.writeFileSync(path.join(root, 'privacy.html'), 'privacy page');
   const previous = { staticDir: config.staticDir, allowedOrigins: config.allowedOrigins };
   config.staticDir = root;
   config.allowedOrigins = ['http://site.test'];
@@ -1998,6 +2046,14 @@ test('static files never leave the static root and only canonical paths are serv
     }
     assert.equal((await get('/js/main.js?v=1')).body, 'inside');
     assert.equal((await get('/')).body, 'home');
+    for (const page of ['terms', 'privacy']) {
+      for (const url of [`/${page}`, `/${page}.html`, `/${page}?frame_id=f`]) {
+        const response = await get(url);
+        assert.equal(response.status, 200, url);
+        assert.equal(response.body, `${page} page`, url);
+        assert.match(response.headers['content-type'], /text\/html/, url);
+      }
+    }
     // Caches must keep apart both the encoding and the allowed origin.
     const { headers } = await get('/js/main.js', { origin: 'http://site.test' });
     assert.match(headers.vary, /Origin/);

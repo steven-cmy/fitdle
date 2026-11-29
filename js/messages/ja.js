@@ -171,6 +171,10 @@ export default {
   'share.oneBody': '一回の査定、一つの確認済み船体。同じ結果を出せますか？',
   'share.lostTitle': '案件上申',
   'share.lostBody': '六回の査定でも船体を確認できず、案件は上申されました。あなたならどうですか？',
+  'share.freeTitle': 'FITDLE — 研修査定',
+  'share.freeDescription': '指定されたキルレポートから作成された案件です。リンクを開いて船体を特定してください。',
+  'share.timedTitle': 'FITDLE — タイム査定',
+  'share.timedDescription': 'リンクを開き、時間と競いながら船体を特定してください。',
   'share.open': 'FITDLE を開く',
   'share.tagline': 'ペンド保険会社 損害査定',
 
@@ -187,6 +191,8 @@ export default {
 
   'footer.copyrightTitle': '著作権 / 法的情報',
   'footer.source': 'ソースコード',
+  'footer.terms': '利用規約',
+  'footer.privacy': 'プライバシーポリシー',
 
   'oneShot.kicker': '一発承認',
   'oneShot.title': '質問は以上です',

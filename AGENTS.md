@@ -86,8 +86,8 @@ translation [README.zh-CN.md](README.zh-CN.md).
   pools, links, data version, SDE release/build, zKill snapshot, version and
   optional `apiBase` (only when `API_ORIGIN` differs from `PUBLIC_ORIGIN`).
 - `data/catalog.json`, `data/refs/*.json`, `data/killpool.json` are generated.
-- `dist/` contains authored `js/`, `styles/`, `assets/`, generated `data/`, and
-  `vendor/dogma-engine/`.
+- `dist/` contains authored `js/`, `styles/`, `assets/`, generated `data/`,
+  `vendor/dogma-engine/` and `vendor/discord-sdk/`.
 - Build-time configuration lives in ignored `.env` (see `.env.example`), with
   environment variables taking precedence. The Node service loads the same root
   `.env`; `PUBLIC_ORIGIN` / optional `API_ORIGIN` derive callback, CORS, cookie
@@ -278,6 +278,8 @@ translation [README.zh-CN.md](README.zh-CN.md).
   terminal outside production; `LOG_FORMAT=json|pretty` overrides. The readable
   form rewrites the serialized JSON, so redaction is the same. Startup lines stay
   ASCII (Windows code pages) and Fastify's per-interface listening lines are muted.
+- A `/api/v1/health` request that answers 2xx writes no request lines (the
+  container checks every 30 s). A failed one writes both lines when it completes.
 - `FITDLE_DEV_AUTH` is ignored in production unless `PUBLIC_ORIGIN` is loopback.
 - zKillboard killmails lose `attackers` on arrival (`js/killmail.js`); nothing uses it.
 - `multiplayer` is a separate room surface behind login. A room has no default
@@ -813,6 +815,39 @@ and goes on.
   generic description.
 - Do not delete old registry tags automatically.
 
+## Discord Activity
+
+Phase one: only the host launches the Activity in a voice channel and plays
+offline; others watch through Discord screen sharing. Gameplay is unchanged and
+the service has no Discord code (no OAuth, no token exchange, cookies untouched).
+
+- One `dist/` serves both. Activity mode exists only when the address has
+  Discord's `frame_id` parameter (`js/activity.js`). Without it the SDK is not
+  loaded and the site and GitHub Pages behave as before. Never import the SDK
+  statically.
+- `startActivity` runs before the first third-party request: it loads
+  `vendor/discord-sdk/` (`npm run update:discord-sdk`), calls
+  `patchUrlMappings` (with `patchSrcAttributes` for images) and, on
+  `<application id>.discordsays.com`, creates `DiscordSDK` for the handshake
+  without waiting for it. The manifest keeps the public addresses; never rewrite
+  them to the prefixes.
+- Developer portal URL mappings, shortest prefix last:
+  `/zkb` → `zkillboard.com`, `/esi` → `esi.evetech.net`,
+  `/images` → `images.evetech.net`, `/sde` → `sde.evetech.net`,
+  `/` → `fitdle.itworks.cc` (the all-in-one deployment). A new third-party
+  host that the page requests needs an entry in `MAPPED_SERVICES` and the portal,
+  and no path of the site may start with one of these prefixes.
+- An Activity offers no EVE sign-in (`ssoAvailable` is false), so it is the
+  trainee desk; Daily and multiplayer say the site is offline only.
+- Full page loads keep Discord's query parameters (the SDK requires them): build
+  new addresses from `location.href`, or use `activityHomeHref`.
+- Share links, the legal notice and the ESI site identifier use the canonical
+  address there, not the private `discordsays.com` one.
+- The service sends `Content-Security-Policy: frame-ancestors` for itself,
+  `discord.com` and `discordsays.com` with their subdomains, and no
+  `X-Frame-Options`.
+- External links do not open inside an Activity; `openExternalLink` is not wired.
+
 ## Runtime API caching
 
 - The economy/`ZKILLBOARD` category uses the real target kill value plus cached
@@ -891,6 +926,7 @@ npm run build:killpool    # fallback KB pool + zKill server date
 npm run fetch:usage       # ship usage file from the data branch
 npm run build             # data + dist
 npm run update:dogma      # vendor latest EVE Ship Fit engine/SDE
+npm run update:discord-sdk # vendor the Discord SDK bundle (Activity mode)
 ```
 
 `build:killpool` reads the catalog, so on a fresh checkout run `prepare:sde`,
@@ -1036,12 +1072,29 @@ container follows the same order.
   with Fenris Creations (formerly CCP hf.) and the deployed site URL as the site
   subject. Never embed the repository URL in the legal copy.
 
+## Terms and privacy pages
+
+- `scripts/legal-pages.mjs` holds the text; `build-dist` writes `dist/terms.html`
+  and `dist/privacy.html`. The service also answers `/terms` and `/privacy`
+  (GitHub Pages does so by itself). The pages are linked from the site footer; an
+  Activity loads them in its frame and keeps Discord's query parameters.
+- English and Chinese only. Other interface languages see the English text under a
+  note in their own language. Keep both versions saying the same.
+- The privacy text describes real behavior: a change to what is stored, logged,
+  kept, deleted, set as a cookie or in localStorage, or requested from a third
+  party updates it and its date in the same change.
+- Contact is the repository's issues page, taken from `manifest.links.repo`; this
+  is the one exception to keeping the repository URL out of legal copy. No e-mail
+  address.
+
 ## Footer
 
 - `v<version> · SDE <official buildNumber> · ZKILL <server date>`.
 - Use `manifest.sde.release`/`buildNumber` from the SDE API latest release,
   not dataVersion.
 - zKill snapshot uses the server `Date` header captured by `build:killpool`.
+- Terms of Service and Privacy Policy links follow the EVE SDE link
+  (`footer.terms`, `footer.privacy`).
 - Source link uses `manifest.links.repo` and is labelled with `footer.source`.
 - SDE link uses `manifest.links.eveDocs` (official documentation), not the SDE
   download URL.
