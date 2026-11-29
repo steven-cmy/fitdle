@@ -919,7 +919,16 @@ test('localized static share pages carry the score for link previews', () => {
     const freeShare = fs.readFileSync(path.join(ROOT, 'dist', 'share', 'free', 'en.html'), 'utf8');
     assert.match(freeShare, /'kb'/);
     assert.equal(freeShare.includes("searchParams.set('lang'"), false);
-    assert.match(timed, /share\.timedTitle|Timed signal run/);
+    for (const locale of Object.keys(MESSAGES)) {
+      for (const key of ['free', 'timed']) {
+        const html = fs.readFileSync(path.join(ROOT, 'dist', 'share', key, `${locale}.html`), 'utf8');
+        const title = MESSAGES[locale][`share.${key}Title`];
+        assert.ok(title, `${locale} missing share.${key}Title`);
+        assert.ok(html.includes(`<title>${title}</title>`), `${key}/${locale} title`);
+        assert.ok(MESSAGES[locale][`share.${key}Description`], `${locale} missing share.${key}Description`);
+        assert.doesNotMatch(html, /share\.(free|timed)(Title|Description)/);
+      }
+    }
   }
 });
 

@@ -171,6 +171,10 @@ export default {
   'share.oneBody': 'Одна проверка. Один подтверждённый корпус. Сможете так же?',
   'share.lostTitle': 'Дело передано',
   'share.lostBody': 'Шесть проверок без подтверждённого корпуса. Дело передано старшему оценщику. Сможете лучше?',
+  'share.freeTitle': 'FITDLE — Стажировка',
+  'share.freeDescription': 'Дело по выбранному отчёту о победе. Откройте ссылку и определите корпус.',
+  'share.timedTitle': 'FITDLE — Оценка на время',
+  'share.timedDescription': 'Откройте ссылку и определите корпус на время.',
   'share.open': 'Открыть FITDLE',
   'share.tagline': 'Оценка убытков Pend Insurance',
 

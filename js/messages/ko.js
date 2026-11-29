@@ -171,6 +171,10 @@ export default {
   'share.oneBody': '한 번의 검토, 하나의 확인된 선체. 같은 결과를 낼 수 있나요?',
   'share.lostTitle': '청구 이관',
   'share.lostBody': '여섯 번의 검토에도 선체를 확인하지 못해 청구건이 이관되었습니다. 더 잘할 수 있나요?',
+  'share.freeTitle': 'FITDLE — 수습 검토',
+  'share.freeDescription': '지정한 킬 기록으로 만든 청구건입니다. 링크를 열고 선체를 확인하세요.',
+  'share.timedTitle': 'FITDLE — 타임 검토',
+  'share.timedDescription': '링크를 열고 시간과 겨루며 선체를 확인하세요.',
   'share.open': 'FITDLE 열기',
   'share.tagline': '펜드 보험사 손해사정',
 

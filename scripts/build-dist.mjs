@@ -107,7 +107,11 @@ const escapeHtml = (value) => String(value ?? '')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const fill = (template, vars = {}) => String(template || '')
   .replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? `{${key}}`));
-const message = (locale, key, vars = {}) => fill(MESSAGES[locale]?.[key] || MESSAGES.en[key] || key, vars);
+const message = (locale, key, vars = {}) => {
+  const template = MESSAGES[locale]?.[key] || MESSAGES.en[key];
+  if (!template) throw new Error(`Missing message: ${key}`);
+  return fill(template, vars);
+};
 
 const shareDir = path.join(DIST, 'share');
 await fsp.mkdir(shareDir, { recursive: true });

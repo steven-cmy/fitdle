@@ -171,6 +171,10 @@ export default {
   'share.oneBody': 'Eine Prüfung. Ein bestätigter Rumpf. Schaffen Sie das auch?',
   'share.lostTitle': 'Akte eskaliert',
   'share.lostBody': 'Sechs Prüfungen ohne bestätigten Rumpf. Die Akte wurde eskaliert. Geht es besser?',
+  'share.freeTitle': 'FITDLE — Praktikum',
+  'share.freeDescription': 'Eine Akte aus einem gewählten Abschussbericht. Öffnen Sie den Link und bestimmen Sie den Rumpf.',
+  'share.timedTitle': 'FITDLE — Bewertung auf Zeit',
+  'share.timedDescription': 'Öffnen Sie den Link und bestimmen Sie den Rumpf gegen die Uhr.',
   'share.open': 'FITDLE öffnen',
   'share.tagline': 'Schadensbewertung der Pend Insurance',
 
