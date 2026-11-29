@@ -1,4 +1,4 @@
-import { activityHomeHref, isActivity, startActivity } from './activity.js';
+import { activityHomeHref, addMiniScreen, isActivity, startActivity } from './activity.js';
 import { watchTypeImages } from './type-images.js';
 import {
   ATTEMPT_LIMIT,
@@ -392,11 +392,12 @@ function activeBrandLogos() {
 }
 
 function renderBootLogos() {
-  const host = $('[data-boot-logos]');
+  // The boot screen and, in an Activity, the small-window screen.
+  const hosts = $$('[data-boot-logos]');
   const baseUrl = state.manifest?.images?.baseUrl || '';
-  if (!host || !baseUrl) return;
+  if (!hosts.length || !baseUrl) return;
   const logos = activeBrandLogos();
-  host.innerHTML = [
+  const html = [
     brandLogoHtml({
       corporationId: logos.first.id,
       baseUrl,
@@ -413,6 +414,7 @@ function renderBootLogos() {
       fallback: logos.second.fallback,
     }),
   ].join('');
+  for (const host of hosts) host.innerHTML = html;
 }
 
 async function loadClaimDepartments() {
@@ -514,6 +516,7 @@ function brandText(key) {
 
 function refreshBrandUI() {
   if (!state.booted) return;
+  renderBootLogos();
   pickClaimDepartment();
   renderAll();
   if (document.querySelector('.modal[data-kind="manual"]')) renderManual();
@@ -6419,6 +6422,7 @@ async function boot() {
     // Before the first third-party request or image.
     if (ACTIVITY) await startActivity(manifest).catch((error) => debugLog('discord activity', error));
     watchTypeImages(document);
+    if (ACTIVITY) addMiniScreen(document);
     renderBootLogos();
     await loadClaimDepartments();
     state.dataVersionKey = `${manifest.dataVersion}:${manifest.clueVersion || 1}`;

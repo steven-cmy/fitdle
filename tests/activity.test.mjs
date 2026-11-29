@@ -10,6 +10,7 @@ import {
   activityClientId,
   activityHomeHref,
   activityUrlMappings,
+  addMiniScreen,
   forgetOwnReferrer,
   isActivity,
   openExternalLinks,
@@ -187,6 +188,24 @@ test('the vendored SDK rewrites requests and images, then greets the Discord cli
       else delete globalThis[name];
     }
   }
+});
+
+test('the small-window screen has no text and exists in Activity mode only', () => {
+  const added = [];
+  const doc = {
+    createElement: () => ({ attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }),
+    body: { append: (node) => added.push(node) },
+  };
+  const screen = addMiniScreen(doc);
+  assert.deepEqual(added, [screen]);
+  assert.equal(screen.className, 'boot-screen activity-mini');
+  assert.equal(screen.attributes['aria-hidden'], 'true');
+  assert.equal(screen.innerHTML.replace(/<[^>]*>/g, '').trim(), '');
+  assert.match(screen.innerHTML, /data-boot-logos/);
+  assert.match(read('js/main.js'), /if \(ACTIVITY\) addMiniScreen\(document\)/);
+  assert.equal(read('index.html').includes('activity-mini'), false);
+  // Hidden unless the window is small.
+  assert.match(read('styles/photon.css'), /\.activity-mini\.boot-screen \{\s*display: none;/);
 });
 
 test('the SDK is shipped and loaded in Activity mode only', () => {

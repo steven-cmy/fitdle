@@ -69,6 +69,25 @@ export function openExternalLinks(doc, origin, open) {
   }, true);
 }
 
+const MINI_SCREEN = `
+  <div class="boot-mark"><span class="boot-ring boot-ring-a"></span><span class="boot-core"></span></div>
+  <div class="boot-logos" data-boot-logos></div>
+  <div class="boot-bar"><span></span></div>`;
+
+/**
+ * Discord shrinks an Activity the user leaves into a small preview. A boot
+ * screen without text covers the page while the window is that small; only the
+ * stylesheet shows and hides it, so the page and its clocks run on underneath.
+ */
+export function addMiniScreen(doc) {
+  const screen = doc.createElement('div');
+  screen.className = 'boot-screen activity-mini';
+  screen.setAttribute('aria-hidden', 'true');
+  screen.innerHTML = MINI_SCREEN;
+  doc.body.append(screen);
+  return screen;
+}
+
 /**
  * Route third-party requests and images through the Discord proxy, then start
  * the handshake with the Discord client. Nothing waits for its answer: the

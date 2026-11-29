@@ -851,6 +851,11 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   `openExternalLink`; links of the site itself and the normal site are unchanged.
   The terms and privacy pages load no SDK, so their external links stay dead there.
 
+- A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
+  logos and bar without text (`addMiniScreen`, size query in
+  `styles/photon.css`). CSS alone shows and hides it; nothing pauses or
+  reloads. The element exists only in Activity mode.
+
 ## Runtime API caching
 
 - The economy/`ZKILLBOARD` category uses the real target kill value plus cached
