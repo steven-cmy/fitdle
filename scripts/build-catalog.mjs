@@ -26,6 +26,7 @@ const OUT = path.join(ROOT, 'data');
 const LOCALES = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
 const ZKB_BASE = 'https://zkillboard.com';
 const IMAGE_BASE = 'https://images.evetech.net';
+const ICONS_BASE = 'https://icons.itworks.cc';
 const EVE_SSO_SMALL = 'https://web.ccpgamescdn.com/eveonlineassets/developers/eve-sso-login-black-small.png';
 const EVE_SSO_LARGE = 'https://web.ccpgamescdn.com/eveonlineassets/developers/eve-sso-login-black-large.png';
 // Same-origin HTTP Date header. Avoids cross-origin CORS and browser
@@ -454,6 +455,7 @@ const manifest = {
   },
   images: {
     baseUrl: IMAGE_BASE,
+    iconsBase: ICONS_BASE,
     eveSsoLoginSmall: EVE_SSO_SMALL,
     eveSsoLoginLarge: EVE_SSO_LARGE,
   },

@@ -77,6 +77,7 @@ A deployment can also be started as a Discord Activity: the host launches it in 
 | `/zkb` | `zkillboard.com` |
 | `/esi` | `esi.evetech.net` |
 | `/images` | `images.evetech.net` |
+| `/icons` | `icons.itworks.cc` |
 | `/sde` | `sde.evetech.net` |
 | `/` | `your-domain` |
 

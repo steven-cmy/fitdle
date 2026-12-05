@@ -85,3 +85,16 @@ test('a new picture in the same element starts over', () => {
   assert.equal(fail(), false);
   assert.equal(img.src, 'https://images.evetech.net/types/954/icon?size=512');
 });
+
+test('an icon-service image falls back to the official icon, then bp and bpc', () => {
+  const bases = { iconsBase: 'https://icons.example.test', imageBase: 'https://images.example.test' };
+  assert.deepEqual(typeImageCandidates('https://icons.example.test/691_64.png', bases), [
+    'https://icons.example.test/691_64.png',
+    'https://images.example.test/types/691/icon?size=64',
+    'https://images.example.test/types/691/bp?size=64',
+    'https://images.example.test/types/691/bpc?size=64',
+  ]);
+  // Activity: both services are reached through their proxy prefixes.
+  assert.deepEqual(typeImageCandidates('https://1.discordsays.com/icons/691_32.png')[1], 'https://1.discordsays.com/images/types/691/icon?size=32');
+  assert.deepEqual(typeImageCandidates('https://other.example.test/691_32.png'), []);
+});

@@ -77,6 +77,7 @@ location / {
 | `/zkb` | `zkillboard.com` |
 | `/esi` | `esi.evetech.net` |
 | `/images` | `images.evetech.net` |
+| `/icons` | `icons.itworks.cc` |
 | `/sde` | `sde.evetech.net` |
 | `/` | `你的域名` |
 
