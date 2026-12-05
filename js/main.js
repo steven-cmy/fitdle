@@ -1160,8 +1160,18 @@ function imageBase() {
   return (state.manifest?.images?.baseUrl || '').replace(/\/$/, '');
 }
 
+function iconsBase() {
+  return (state.manifest?.images?.iconsBase || '').replace(/\/$/, '');
+}
+
+/** Item icons: the icon service first, the official image service as its fallback. */
+function typeIconPath(id, size) {
+  const base = iconsBase();
+  return base ? `${base}/${Number(id)}_${size}.png` : `${imageBase()}/types/${Number(id)}/icon?size=${size}`;
+}
+
 function shipIconPath(ship) {
-  return `${imageBase()}/types/${Number(ship.id)}/icon?size=64`;
+  return typeIconPath(ship.id, 64);
 }
 
 function renderPath(id) {
@@ -1169,7 +1179,7 @@ function renderPath(id) {
 }
 
 function moduleIconPath(moduleID) {
-  return `${imageBase()}/types/${Number(moduleID)}/icon?size=32`;
+  return typeIconPath(moduleID, 32);
 }
 
 function weightPips(weight) {
@@ -6426,7 +6436,7 @@ async function boot() {
     state.manifest = manifest;
     // Before the first third-party request or image.
     if (ACTIVITY) await startActivity(manifest).catch((error) => debugLog('discord activity', error));
-    watchTypeImages(document);
+    watchTypeImages(document, { bases: () => ({ iconsBase: iconsBase(), imageBase: imageBase() }) });
     if (ACTIVITY) addMiniScreen(document, runningClockText);
     renderBootLogos();
     await loadClaimDepartments();

@@ -12,8 +12,9 @@ Creations (formerly CCP hf. / CCP Games).
 
 - Static data: EVE Static Data Export
   <https://developers.eveonline.com/static-data/>
-- Ship renders, ship icons and module icons: EVE image service
-  (`images.evetech.net`), loaded directly by the browser at runtime for
+- Ship renders: EVE image service (`images.evetech.net`). Ship icons and
+  module icons: the EVE icon service (`icons.itworks.cc`) with the EVE image
+  service as fallback. Both are loaded directly by the browser at runtime for
   non-commercial fan use. No image files are bundled in `dist/`.
 - Ship and module text: EVE SDE official localizations (EN, DE, ES, FR, JA, KO,
   RU, ZH).

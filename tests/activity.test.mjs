@@ -36,6 +36,7 @@ test('URL mappings cover the third parties the page requests', () => {
     { prefix: '/zkb', target: 'zkillboard.com' },
     { prefix: '/esi', target: 'esi.evetech.net' },
     { prefix: '/images', target: 'images.evetech.net' },
+    { prefix: '/icons', target: 'icons.itworks.cc' },
     { prefix: '/sde', target: 'sde.evetech.net' },
   ]);
   assert.deepEqual(activityUrlMappings({}), []);

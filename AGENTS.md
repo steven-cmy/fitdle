@@ -833,7 +833,7 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   them to the prefixes.
 - Developer portal URL mappings, shortest prefix last:
   `/zkb` → `zkillboard.com`, `/esi` → `esi.evetech.net`,
-  `/images` → `images.evetech.net`, `/sde` → `sde.evetech.net`,
+  `/images` → `images.evetech.net`, `/icons` → `icons.itworks.cc`, `/sde` → `sde.evetech.net`,
   `/` → `fitdle.itworks.cc` (the all-in-one deployment). A new third-party
   host that the page requests needs an entry in `MAPPED_SERVICES` and the portal,
   and no path of the site may start with one of these prefixes.
@@ -916,6 +916,12 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   tries `icon` (a few hulls have no `render`). When all fail, the same list is
   tried again after each delay in `RETRY_DELAYS_MS`; only after the last one does
   the image's own `onerror` run. Portraits and logos are not covered.
+- Ship and module icons (32/64 px) come first from the icon service
+  `manifest.images.iconsBase`, URL `<base>/<typeID>_<size>.png` (default style,
+  per its published spec; no renders, no portraits). A failed one falls back to
+  the official `types/<id>/icon` of `manifest.images.baseUrl`, then `bp`, `bpc`.
+  Renders stay official. Without `iconsBase` the official address is used alone.
+  In an Activity the proxied prefixes `/icons` and `/images` are swapped.
 
 ## Stats and reset
 

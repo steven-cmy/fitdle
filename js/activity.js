@@ -10,6 +10,7 @@ const MAPPED_SERVICES = [
   ['/zkb', (manifest) => manifest?.zkillboard?.baseUrl],
   ['/esi', (manifest) => manifest?.esi?.baseUrl],
   ['/images', (manifest) => manifest?.images?.baseUrl],
+  ['/icons', (manifest) => manifest?.images?.iconsBase],
   ['/sde', (manifest) => manifest?.sde?.apiBase],
 ];
 
