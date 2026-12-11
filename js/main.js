@@ -1763,7 +1763,7 @@ function auditFallbackByModule() {
 
 function auditCalculationKillmail(killmail) {
   const fallbacks = auditFallbackByModule();
-  if (!fallbacks.size || !killmail?.victim?.items) return killmail;
+  if (!killmail?.victim?.items) return killmail;
   return {
     ...killmail,
     victim: {
