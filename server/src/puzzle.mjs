@@ -73,7 +73,7 @@ async function liveStats(shipId) {
 export function auditKillmail(killmail, refsData) {
   const equipment = getEquipment([killmail], refsData).equipment;
   const fallbacks = selectAuditFallbacks(equipment, refsData, config.manifest?.moduleFallbacks || {});
-  if (!fallbacks.size || !killmail?.victim?.items) return killmail;
+  if (!killmail?.victim?.items) return killmail;
   return {
     ...killmail,
     victim: {
