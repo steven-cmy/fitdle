@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION } from '../../js/mp/protocol.js';
 import { RUN_PROTOCOL_VERSION } from '../../js/run-sync.js';
-import { config as defaultConfig, ssoConfigured } from './config.mjs';
+import { activityLoginEnabled, config as defaultConfig, ssoConfigured } from './config.mjs';
 
 /** HTTP API generation: the `/api/v1` route prefix. */
 export const API_VERSION = 1;
@@ -58,7 +58,7 @@ export function startupLines(config = defaultConfig, { node = process.version, n
     `Origin ${config.publicOrigin || 'PUBLIC_ORIGIN not set'}${apiOrigin} | listen ${config.host}:${config.port} | proxy headers trusted`,
     `Data ${String(config.manifest?.dataVersion || 'unknown')} | database ${config.databasePath} | static ${config.staticDir}`,
     `Game day starts ${clock(config.gameDayStartMinutes)} UTC (${config.gameDayStartSource})`,
-    `Sign-in: SSO ${ssoConfigured() ? 'configured' : 'not configured'} | session secret ${config.sessionSecret ? (config.sessionSecretSource === 'random' ? 'RANDOM, valid until restart' : 'configured') : 'NOT SET (public default)'} | dev sign-in ${config.devAuth ? 'ON' : 'off'}`,
+    `Sign-in: SSO ${ssoConfigured() ? 'configured' : 'not configured'} | session secret ${config.sessionSecret ? (config.sessionSecretSource === 'random' ? 'RANDOM, valid until restart' : 'configured') : 'NOT SET (public default)'} | dev sign-in ${config.devAuth ? 'ON' : 'off'} | Activity sign-in ${activityLoginEnabled() ? 'ON' : 'off'}`,
     `Targets: daily empty hulls ${config.dailyAllowEmpty ? 'allowed' : 'excluded'} | usage ${usageText} | max usage ratio ${config.usageMaxRatio} | group factors ${factors} | shelf ${config.targetShelfSize} entries, ttl ${config.targetShelfTtlMs / 3600000} h`,
     `Limits: ${config.roomMaxPlayers} players a room | zKill spacing ${config.zkillMinIntervalMs} ms | shelf refill every ${config.targetRefillIntervalMs} ms | difficulty stats kept ${config.statsKillRetentionDays} days`,
   ];

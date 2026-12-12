@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gameDateKey, msUntilNextDowntime } from '../../js/game.js';
-import { config } from './config.mjs';
+import { activityLoginEnabled, config } from './config.mjs';
 import { activityDebugEnabled, registerActivityDebug } from './activity-debug.mjs';
 import { cleanupExpired } from './db.mjs';
 import { registerAuthRoutes } from './auth.mjs';
@@ -148,7 +148,13 @@ export async function buildApp({ logStream = null } = {}) {
       dataVersion: String(config.manifest?.dataVersion || ''),
       algorithmVersion: config.algorithmVersion,
       ...(config.publicContact ? { contact: config.publicContact } : {}),
-      features: { online: true, rooms: true, sso: Boolean(config.eve.clientId), ...(activityDebugEnabled() ? { activityDebug: true } : {}) },
+      features: {
+        online: true,
+        rooms: true,
+        sso: Boolean(config.eve.clientId),
+        activityLogin: activityLoginEnabled(),
+        ...(activityDebugEnabled() ? { activityDebug: true } : {}),
+      },
       runProtocol: RUN_PROTOCOL_VERSION,
       limits: {
         maxPlayers: config.roomMaxPlayers,
