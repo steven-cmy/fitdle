@@ -148,7 +148,7 @@ jobs:
         id: name
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - name: Build without pushing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           # The checked-out folder with the downloaded build files. The default
           # context of this action is the Git repository, which lacks them.
