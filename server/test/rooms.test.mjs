@@ -486,6 +486,7 @@ test('arbitration pays a solve at once and the dealer per unsolved player', asyn
   pilots[1].send({ t: 'guess', text: answerText(room.match) });
   pilots[2].send({ t: 'guess', text: 'definitely wrong' });
   await until(() => room.match?.round === 2, 'round settled');
+  await until(() => pilots[1].last('solved') && pilots[0].last('miss'), 'results delivered');
   const expectedSolve = arbitrationSolvePoints({ share, round: 1 });
   assert.equal(pilots[1].last('solved').points, expectedSolve);
   assert.equal(room.players.get(pilots[1].id).score, expectedSolve);

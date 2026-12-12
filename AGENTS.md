@@ -1196,9 +1196,10 @@ test reads `dist/`.
   persistent `/data` volume for SQLite. Without `SESSION_SECRET` the server
   makes a random secret at every start, keeps it in memory only (nothing is
   written) and logs a red warning (plain text when stdout is not a terminal or
-  `NO_COLOR` is set): every restart then signs everybody out, and the alternative,
-  the default published in the source, would make the Daily predictable and
-  sessions forgeable. Setting a fixed long random value ends the warning. Daily
+  `NO_COLOR` is set): every restart then changes case numbers and the seed of a Daily not yet
+  pinned (sign-in is not affected: sessions are random tokens), and the
+  alternative, the default published in the source, would make the Daily and
+  the case numbers predictable. Setting a fixed long random value ends the warning. Daily
   targets already stored in `daily_pins` are not affected by restarts.
 - Boolean variables accept `1/true/yes/on` and `0/false/no/off` (any case); an
   unrecognised value warns at start and the default is used.

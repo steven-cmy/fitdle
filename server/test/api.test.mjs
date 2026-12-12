@@ -1670,7 +1670,7 @@ test('a missing SESSION_SECRET gets a random in-memory one and a red warning wit
     const text = first.red.join('\n');
     assert.ok(first.red.every((line) => line.startsWith('\u001b[1;31m') && line.endsWith('\u001b[0m')), 'red on a terminal');
     assert.equal(first.plain.some((line) => line.includes('\u001b')), false, 'plain text elsewhere');
-    for (const part of [/SESSION_SECRET is not set/, /restart invalidates all sign-in sessions/, /predictable and sign-in sessions forgeable/, /randomBytes\(32\)/, /already stored are not affected/]) {
+    for (const part of [/SESSION_SECRET is not set/, /restart changes the case numbers/, /Sign-in is not affected/, /predictable/, /restarts then keep case numbers/, /randomBytes\(32\)/, /already stored are not affected/]) {
       assert.match(text, part);
     }
     assert.equal(text.includes(first.secret), false, 'the secret is never logged');
