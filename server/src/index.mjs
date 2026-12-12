@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gameDateKey, msUntilNextDowntime } from '../../js/game.js';
 import { config } from './config.mjs';
+import { registerActivityDebug } from './activity-debug.mjs';
 import { cleanupExpired } from './db.mjs';
 import { registerAuthRoutes } from './auth.mjs';
 import { expireRuns, registerRunRoutes } from './runs.mjs';
@@ -166,6 +167,7 @@ export async function buildApp({ logStream = null } = {}) {
   registerAuthRoutes(app, { onAccountReplaced: releaseSeats });
   registerRunRoutes(app);
   registerRoomRoutes(app);
+  registerActivityDebug(app);
 
   app.setErrorHandler((error, request, reply) => {
     request.log?.error?.({ err: error, url: logPath(request) }, 'request failed');
