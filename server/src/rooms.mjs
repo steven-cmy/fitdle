@@ -2043,4 +2043,4 @@ function attachSocket(app, socket, code, playerId, user, sessionHash) {
   }
 }
 
-export { ROOMS };
+export { CHANNEL_ROOMS, ROOMS };

@@ -18,3 +18,8 @@ export function pruneLimits() {
   const at = now();
   for (const [key, entry] of windows) if (at >= entry.resetAt) windows.delete(key);
 }
+
+/** For tests: forget every count. */
+export function resetLimits() {
+  windows.clear();
+}
