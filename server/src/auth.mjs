@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { config, ssoConfigured } from './config.mjs';
 import { getUser, now, signInUser, statement } from './db.mjs';
+import { activitySession, bearerToken, completeLink, endSessionsOf, linkPending } from './activity-login.mjs';
 
 export const SESSION_COOKIE = 'fitdle_session';
 // Binds a login to the browser that started it; several tabs may log in at once.
@@ -134,9 +135,16 @@ export function destroySession(request, reply) {
   reply.clearCookie(SESSION_COOKIE, { path: '/' });
 }
 
+/**
+ * The signed-in account of a request: the session cookie of the website, or, only
+ * where Activity sign-in is on, the bearer token of an Activity.
+ */
 export function getSessionUser(request) {
   const token = request.cookies?.[SESSION_COOKIE];
-  if (!token) return null;
+  if (!token) {
+    const activity = activitySession(bearerToken(request));
+    return activity ? getUser(activity.nameKey) : null;
+  }
   const session = statement('SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?')
     .get(hashToken(token), now());
   if (!session) return null;
@@ -166,7 +174,10 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
   const signIn = ({ name, characterId, ownerHash }) => signInUser(nameKey(name), name, {
     characterId,
     ownerHash,
-    onReplace: onAccountReplaced,
+    onReplace: (key) => {
+      endSessionsOf(key);
+      onAccountReplaced?.(key);
+    },
   });
 
   app.get('/api/v1/auth/me', async (request) => {
@@ -202,8 +213,10 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const t = now();
     statement('DELETE FROM oauth_states WHERE expires_at <= ?').run(t);
-    statement('INSERT INTO oauth_states(state, verifier, return_to, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-      .run(state, verifier, safeReturn(request.query?.return), t, t + STATE_TTL_MS);
+    // A sign-in started from an Activity remembers the request it completes.
+    const linkId = String(request.query?.link || '');
+    statement('INSERT INTO oauth_states(state, verifier, return_to, created_at, expires_at, link_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(state, verifier, safeReturn(request.query?.return), t, t + STATE_TTL_MS, linkId && linkPending(linkId) ? linkId : null);
     setBrowserStates(reply, [...browserStates(request), state]);
     const url = new URL(metadata.authorization_endpoint);
     url.searchParams.set('response_type', 'code');
@@ -233,6 +246,11 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
       const token = await exchangeCode(metadata, code, row.verifier);
       const identity = await verifyAccessToken(token.access_token);
       const user = signIn(identity);
+      if (row.link_id) {
+        // The Activity collects its own token: this browser gets no session.
+        const done = completeLink(row.link_id, user.name_key);
+        return reply.redirect(`${config.publicOrigin}/activity-login?${done ? 'done=1' : 'expired=1'}`);
+      }
       createSession(user.display_name, reply);
       const target = safeReturn(row.return_to);
       const redirect = config.publicOrigin ? `${config.publicOrigin}${target}` : target;

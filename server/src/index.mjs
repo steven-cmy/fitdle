@@ -9,6 +9,7 @@ import { gameDateKey, msUntilNextDowntime } from '../../js/game.js';
 import { activityLoginEnabled, config } from './config.mjs';
 import { activityDebugEnabled, registerActivityDebug } from './activity-debug.mjs';
 import { cleanupExpired } from './db.mjs';
+import { pruneActivity, registerActivityLoginRoutes } from './activity-login.mjs';
 import { registerAuthRoutes } from './auth.mjs';
 import { expireRuns, registerRunRoutes } from './runs.mjs';
 import { RUN_PROTOCOL_HEADER, RUN_PROTOCOL_VERSION } from '../../js/run-sync.js';
@@ -19,8 +20,12 @@ import { pruneTargetCaches } from './targets.mjs';
 import { sessionSecretWarnings, startupLines, startupWarnings } from './startup.mjs';
 import { loadUsageCache, startUsageRefresh } from './usage-refresh.mjs';
 
-/** Query strings may hold sign-in codes and room player ids: log the path only. */
-const logPath = (request) => String(request.url || '').split('?')[0];
+/**
+ * Query strings may hold sign-in codes and room player ids: log the path only.
+ * The sign-in request of an Activity is named in its path, so that goes too.
+ */
+const logPath = (request) => String(request.url || '').split('?')[0]
+  .replace(/^(\/api\/v1\/activity\/link\/)[^/]+/, '$1:id');
 
 function loggerOptions(logStream) {
   if (process.env.NODE_ENV === 'test' && !logStream) return false;
@@ -171,6 +176,7 @@ export async function buildApp({ logStream = null } = {}) {
 
   for (const warning of config.warnings) app.log.warn(warning);
   registerAuthRoutes(app, { onAccountReplaced: releaseSeats });
+  registerActivityLoginRoutes(app);
   registerRunRoutes(app);
   registerRoomRoutes(app);
   registerActivityDebug(app);
@@ -212,6 +218,7 @@ export async function buildApp({ logStream = null } = {}) {
     expireRuns();
     evictExpiredRooms();
     pruneLimits();
+    pruneActivity();
     pruneTargetCaches();
   }, 10 * 60 * 1000);
   cleanupTimer.unref?.();
