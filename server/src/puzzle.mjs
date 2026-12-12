@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { auditSimulationItems, buildClues, getEquipment, selectAuditFallbacks } from '../../js/clues.js';
+import { buildAuditKillmail, buildClues, getEquipment, selectAuditFallbacks } from '../../js/clues.js';
 import { calculateDogmaBaseline, calculateDogmaFit } from '../../js/dogma.js';
 import { profileSimilarity } from '../../js/game.js';
 import { buildRevealPlan, computeRevealed, computeTimedRevealed } from '../../js/reveal.js';
@@ -73,18 +73,7 @@ async function liveStats(shipId) {
 export function auditKillmail(killmail, refsData) {
   const equipment = getEquipment([killmail], refsData).equipment;
   const fallbacks = selectAuditFallbacks(equipment, refsData, config.manifest?.moduleFallbacks || {});
-  if (!killmail?.victim?.items) return killmail;
-  return {
-    ...killmail,
-    victim: {
-      ...killmail.victim,
-      items: auditSimulationItems(killmail.victim.items.map((item) => {
-        if (Number(item.flag) === 5) return item;
-        const fallback = fallbacks.get(Number(item.item_type_id));
-        return fallback ? { ...item, item_type_id: fallback } : item;
-      }), refsData),
-    },
-  };
+  return buildAuditKillmail(killmail, fallbacks, refsData);
 }
 
 /** Module attributes for the built-in fit estimate when the dogma engine fails. */
