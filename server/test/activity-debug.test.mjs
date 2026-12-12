@@ -49,13 +49,11 @@ test('echo, exchange and instance never return tokens or full ids', async () => 
   assert.equal((await post(`${B}/instance`, { instanceId: 'nope' })).found, false);
 });
 
-test('page is served by its own path; home redirects only inside an Activity', async () => {
-  assert.match(await realFetch(`${base}/activity-debug`).then((r) => r.text()), /FITDLE/);
+test('page is served by its own path and the meta says the tool is on; home is untouched', async () => {
+  assert.match(await realFetch(`${base}/activity-debug`).then((r) => r.text()), /dbg-root/);
   assert.match(await realFetch(`${base}/activity-debug.js`).then((r) => r.text()), /openExternalLink/);
-  const inside = await realFetch(`${base}/?frame_id=1&instance_id=2`, { redirect: 'manual' });
-  assert.equal(inside.status, 302);
-  assert.equal(inside.headers.get('location'), '/activity-debug?frame_id=1&instance_id=2');
-  assert.notEqual((await realFetch(`${base}/`, { redirect: 'manual' })).status, 302);
+  assert.equal((await realFetch(`${base}/api/v1/meta`).then((r) => r.json())).features.activityDebug, true);
+  assert.notEqual((await realFetch(`${base}/?frame_id=1`, { redirect: 'manual' })).status, 302, 'no automatic jump to the debug page');
 });
 
 test('link: pending, done from the external page, poll needs the secret', async () => {
