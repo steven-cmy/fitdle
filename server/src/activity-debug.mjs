@@ -15,6 +15,8 @@ const links = new Map();
 const reports = [];
 const sha = (value) => crypto.createHash('sha256').update(String(value)).digest('base64url');
 const random = (bytes) => crypto.randomBytes(bytes).toString('base64url');
+// A report never keeps a long number: Discord ids are 17 digits or more.
+const scrub = (value) => JSON.parse(JSON.stringify(value).replace(/\d{15,}/g, '[id]'));
 const mask = (value) => (value ? `...${String(value).slice(-4)}` : null);
 const bearer = (request) => /^Bearer (.+)$/.exec(String(request.headers.authorization || ''))?.[1] || '';
 
@@ -179,7 +181,7 @@ export function registerActivityDebug(app) {
   // The result table of one client, kept in memory and in the log (no identifiers inside).
   app.post(`${BASE}/report`, async (request) => {
     const runId = String(request.body?.runId || '').slice(0, 80);
-    const report = { runId, at: new Date().toISOString(), label: String(request.body?.label || '').slice(0, 80), results: request.body?.results ?? null };
+    const report = { runId, at: new Date().toISOString(), label: String(request.body?.label || '').slice(0, 80), results: scrub(request.body?.results ?? null) };
     const at = runId ? reports.findIndex((entry) => entry.runId === runId) : -1;
     if (at >= 0) reports[at] = report; else reports.push(report);
     if (reports.length > 50) reports.shift();

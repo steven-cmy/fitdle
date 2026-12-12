@@ -37,6 +37,7 @@ let S = store.get('dbg-state') || { runId: crypto.randomUUID(), stage: 'idle', R
 const R = () => S.R;
 let storageOk = store.set('dbg-probe', 1);
 let ws = null;
+let authorizedUserId = ''; // never stored or uploaded
 function save() { S.R.savedAt = new Date().toISOString(); store.set('dbg-state', S); $('raw').value = JSON.stringify(S.R); }
 let sdk = null;
 const clientId = /^(\d+)\.discordsays\.com$/i.exec(location.hostname)?.[1] || '';
@@ -115,7 +116,7 @@ async function instanceQuery(when) {
     entry.participants = result?.participants?.length ?? null;
     entry.participantIds = (result?.participants || []).map((p) => String(p.id));
   } catch (e) { entry.participantsError = String(e?.message || e); }
-  const reply = await post('/instance', { instanceId: sdk.instanceId, channelId: sdk.channelId, userId: R().userId || undefined, participantIds: entry.participantIds });
+  const reply = await post('/instance', { instanceId: sdk.instanceId, channelId: sdk.channelId, userId: authorizedUserId || undefined, participantIds: entry.participantIds });
   delete entry.participantIds;
   entry.http = reply.status;
   entry.result = reply.body;
@@ -131,7 +132,7 @@ async function authorizeStep(run) {
     entry.ms = Math.round(performance.now() - started);
     const exchange = await post('/exchange', { code });
     entry.exchange = { status: exchange.status, error: exchange.body?.error, step: exchange.body?.step, discordStatus: exchange.body?.status };
-    if (exchange.body?.userId) { R().userId = exchange.body.userId; entry.user = mask(R().userId); }
+    if (exchange.body?.userId) { authorizedUserId = exchange.body.userId; entry.user = mask(authorizedUserId); }
   } catch (e) { entry.ms = Math.round(performance.now() - started); entry.error = String(e?.message || e); }
   (R().p1 ||= []).push(entry);
 }
