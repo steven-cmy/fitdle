@@ -182,7 +182,7 @@ const DOCUMENTS = {
           'Without signing in, the Activity does not ask for Discord authorisation and does not collect or store your Discord identity, messages, voice or server data.',
           'Where the deployment provides it, you can sign in with EVE inside the Activity. Then:',
           [
-            'the Activity asks Discord for the “identify” permission, and the service uses it once to learn which Discord account is signing in (its ID and display name). The Discord access token is not stored. The display name is shown to you on the confirmation page and is not stored;',
+            'the Activity asks Discord for the “identify” permission, and the service uses it once to learn which Discord account is signing in (its ID and display name). The Discord access token is not stored. The display name is shown to you on the confirmation page and is kept only in memory until that sign-in request ends (10 minutes at most);',
             'the service asks Discord which channel the Activity runs in and who takes part, so that only participants can enter, and so that everyone in the same channel can be put in the same room. It keeps the Discord ID and the channel only as keyed hashes, and the Activity instance identifier, in memory while you are signed in. A room of a channel stores a hash of the channel with its snapshot until the room is removed;',
             'you sign in with EVE in your own browser, opened from the Activity. The Activity then receives a token. It keeps the token in the session storage of its frame and sends it with its requests; the service keeps only a hash of it in memory. No cookie is set;',
             'the token ends after 3 minutes without activity, after 12 hours at most, when you sign out, or when the service restarts. Your results are recorded under your character like any other sign-in.',
@@ -270,7 +270,7 @@ const DOCUMENTS = {
           '不登录时，活动不请求 Discord 授权，不收集或保存你的 Discord 身份、消息、语音或服务器数据。',
           '在提供该功能的部署上，可以在活动里用 EVE 登录。此时：',
           [
-            '活动会向 Discord 请求“identify”权限，服务端只用它一次，来确认是哪个 Discord 账号在登录（其 ID 和显示名）。Discord 访问令牌不会保存。显示名只在确认页上显示给你，不会保存；',
+            '活动会向 Discord 请求“identify”权限，服务端只用它一次，来确认是哪个 Discord 账号在登录（其 ID 和显示名）。Discord 访问令牌不会保存。显示名只在确认页上显示给你，只在内存中保留到该登录请求结束（最长 10 分钟）；',
             '服务端会向 Discord 查询活动所在的频道和参与者，以便只有参与者能进入，并把同一频道的人放进同一个房间。Discord ID 和频道只以带密钥的哈希形式保存，活动实例标识只在你登录期间保存在内存中。频道房间的快照里保存频道的哈希，直到该房间被移除；',
             '你在自己的浏览器里完成 EVE 登录，该浏览器由活动打开。之后活动会收到一个令牌，把它放在自己框架的会话存储中并随请求发送；服务端只在内存中保存它的哈希。不设置 Cookie；',
             '令牌在 3 分钟没有活动、最长 12 小时、你退出登录或服务重启时失效。你的战绩和其他登录方式一样记在你的角色名下。',
