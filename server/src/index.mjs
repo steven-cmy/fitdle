@@ -13,7 +13,7 @@ import { expireRuns, registerRunRoutes } from './runs.mjs';
 import { RUN_PROTOCOL_HEADER, RUN_PROTOCOL_VERSION } from '../../js/run-sync.js';
 import { pruneLimits } from './limits.mjs';
 import { prettyStream } from './log-format.mjs';
-import { evictExpiredRooms, registerRoomRoutes, releaseSeats } from './rooms.mjs';
+import { evictExpiredRooms, registerRoomRoutes, releaseSeats, restoreRooms } from './rooms.mjs';
 import { pruneTargetCaches } from './targets.mjs';
 import { sessionSecretWarnings, startupLines, startupWarnings } from './startup.mjs';
 import { loadUsageCache, startUsageRefresh } from './usage-refresh.mjs';
@@ -218,11 +218,13 @@ if (isMain || process.env.FITDLE_SERVER_MAIN === '1') {
   loadUsageCache();
   cleanupExpired();
   expireRuns();
+  const restoredRooms = restoreRooms({ log: app.log });
   let stopUsageRefresh = () => {};
   try {
     await listenQuietly(app, { host: config.host, port: config.port });
     app.log.info(`FITDLE online service listening on ${config.host}:${config.port}`);
     for (const line of startupLines()) app.log.info(line);
+    app.log.info(`restored ${restoredRooms} rooms`);
     for (const warning of [...sessionSecretWarnings(), ...startupWarnings()]) app.log.warn(warning);
     stopUsageRefresh = startUsageRefresh({ log: app.log });
   } catch (error) {

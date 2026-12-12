@@ -397,9 +397,10 @@ used for target selection.
   measures the dealer as much as the target. Do not mix it with the others when
   choosing targets. A race round that ends before it is settled records nothing
   for that round, including players who had already won or lost in it: the host
-  ending the session, the last player leaving, or the room being closed. Rooms
-  are not restored after a restart, so a round running at that moment is never
-  recorded either. The single-player UPDATE and its counter write are not one
+  ending the session, the last player leaving, or the room being closed. After
+  a restart rooms and seats come back as lobbies (`restoreRooms`, from the
+  `rooms` snapshots, which keep each seat's sign-in key); a running match is not
+  restored, so a round running at that moment is never recorded either. The single-player UPDATE and its counter write are not one
   transaction, so a crash between the two loses that one play.
 - Writing statistics is best effort. A failing write (full disk, locked
   database) is caught inside `stats.mjs`, logged as one warning without any id,

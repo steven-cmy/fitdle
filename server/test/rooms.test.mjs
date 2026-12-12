@@ -20,7 +20,7 @@ const { config } = await import('../src/config.mjs');
 const {
   arbitrationShare, arbitrationSolvePoints, arbitrationDealerRoundRaw, arbitrationEndBonusRaw,
 } = await import('../../js/mp/rules.js');
-const { ROOMS, acceptedNames } = await import('../src/rooms.mjs');
+const { ROOMS, acceptedNames, flushRooms, restoreRooms } = await import('../src/rooms.mjs');
 const { calculateDogmaBaseline } = await import('../../js/dogma.js');
 const { PROTOCOL_VERSION } = await import('../../js/mp/protocol.js');
 const { zkill } = await import('../src/zkill.mjs');
@@ -1102,4 +1102,118 @@ test('a room plays each killmail once, in race rounds and in arbitration', async
     resetUpstream();
   }
   await closeAll(pilots, code);
+});
+
+// A restart: sockets are gone, the snapshots are written, memory is empty.
+async function restartService(pilots, codes) {
+  for (const pilot of pilots) pilot.ws?.terminate();
+  await wait(50);
+  for (const room of ROOMS.values()) {
+    clearTimeout(room.match?.startTimer);
+    clearTimeout(room.match?.roundTimer);
+    for (const player of room.players.values()) clearTimeout(player.reconnectTimer);
+  }
+  flushRooms();
+  ROOMS.clear();
+  // Rows of rooms other tests left behind are not part of this restart.
+  for (const { code } of db.prepare('SELECT code FROM rooms').all()) {
+    if (!codes.includes(code)) db.prepare('DELETE FROM rooms WHERE code = ?').run(code);
+  }
+}
+
+function closeCodeOf(url, cookie) {
+  const ws = new WebSocket(url, { headers: { Cookie: cookie } });
+  return new Promise((resolve, reject) => {
+    ws.once('close', (code, reason) => resolve({ code, reason: String(reason) }));
+    ws.once('error', reject);
+  });
+}
+
+test('rooms and seats come back after a restart as a lobby, behind the same password', async () => {
+  const host = await Pilot.create('Host');
+  const guest = await Pilot.create('Guest');
+  const outsider = await Pilot.create('Outsider');
+  const created = (await host.post('/api/v1/rooms', { password: 'secret' })).body;
+  host.code = created.code;
+  host.id = created.playerId;
+  guest.code = created.code;
+  guest.id = (await guest.post(`/api/v1/rooms/${created.code}/join`, { password: 'secret' })).body.playerId;
+  await host.open();
+  await guest.open();
+  ROOMS.get(created.code).players.get(guest.id).score = 7;
+  await restartService([host, guest], [created.code]);
+  assert.equal(ROOMS.size, 0);
+  const restored = restoreRooms();
+  assert.equal(restored, 1);
+  const room = ROOMS.get(created.code);
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.match, null);
+  assert.equal(room.bigRound, null);
+  assert.equal(room.ownerId, host.id);
+  assert.equal(room.players.size, 2);
+  assert.equal(room.players.get(guest.id).score, 7);
+  assert.ok([...room.players.values()].every((player) => !player.connected && player.ws === null && player.spectator === false));
+  // The password still counts: a stranger needs it, a seated player does not.
+  assert.equal((await outsider.post(`/api/v1/rooms/${created.code}/join`, { password: 'wrong' })).status, 403);
+  assert.equal((await outsider.post(`/api/v1/rooms/${created.code}/join`, { password: 'secret' })).status, 200);
+  // Nothing private reaches a client.
+  const view = await app.inject({ method: 'GET', url: `/api/v1/rooms/${created.code}`, headers: { cookie: host.cookie } });
+  assert.equal(view.statusCode, 200);
+  assert.doesNotMatch(view.body, /nameKey|passwordHash/);
+  for (const player of room.players.values()) clearTimeout(player.reconnectTimer);
+  ROOMS.delete(created.code);
+});
+
+test('a restored seat reconnects only for its own pilot', async () => {
+  const host = await Pilot.create('Host');
+  const other = await Pilot.create('Other');
+  const created = (await host.post('/api/v1/rooms')).body;
+  host.code = created.code;
+  host.id = created.playerId;
+  await restartService([], [created.code]);
+  restoreRooms();
+  const url = `ws://127.0.0.1:${port}/api/v1/rooms/${created.code}/ws?player=${host.id}&v=${PROTOCOL_VERSION}`;
+  assert.deepEqual(await closeCodeOf(url, other.cookie), { code: 1008, reason: 'unauthorized' });
+  await host.open();
+  assert.ok(host.last('welcome'));
+  assert.equal(host.last('welcome').selfId, host.id);
+  assert.equal(ROOMS.get(created.code).players.get(host.id).connected, true);
+  await closeAll([host], created.code);
+});
+
+test('a running match is not restored', async () => {
+  const setup = await startArbitration(3);
+  assert.equal(setup.room.phase, 'playing');
+  const { code } = setup;
+  await restartService(setup.pilots, [code]);
+  restoreRooms();
+  const room = ROOMS.get(code);
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.match, null);
+  assert.equal(room.players.size, 3);
+  for (const player of room.players.values()) clearTimeout(player.reconnectTimer);
+  ROOMS.delete(code);
+});
+
+test('expired rooms and snapshots without sign-in keys are not restored', async () => {
+  const host = await Pilot.create('Host');
+  const fresh = (await host.post('/api/v1/rooms')).body;
+  const old = (await host.post('/api/v1/rooms')).body;
+  const legacy = (await host.post('/api/v1/rooms')).body;
+  await restartService([], [fresh.code, old.code, legacy.code]);
+  db.prepare('UPDATE rooms SET expires_at = ? WHERE code = ?').run(Date.now() - 1000, old.code);
+  const row = db.prepare('SELECT state_json FROM rooms WHERE code = ?').get(legacy.code);
+  const state = JSON.parse(row.state_json);
+  state.players = state.players.map(({ nameKey, ...seat }) => seat);
+  db.prepare('UPDATE rooms SET state_json = ? WHERE code = ?').run(JSON.stringify(state), legacy.code);
+  db.prepare('INSERT OR REPLACE INTO rooms(code, state_json, updated_at, expires_at) VALUES (?, ?, ?, ?)')
+    .run('BROKEN', '{not json', Date.now(), Date.now() + 60_000);
+  const warnings = [];
+  assert.equal(restoreRooms({ log: { warn: (line) => warnings.push(line) } }), 1);
+  assert.deepEqual([...ROOMS.keys()], [fresh.code]);
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /BROKEN|Host/);
+  for (const player of ROOMS.get(fresh.code).players.values()) clearTimeout(player.reconnectTimer);
+  ROOMS.clear();
+  db.prepare('DELETE FROM rooms WHERE code = ?').run('BROKEN');
 });
