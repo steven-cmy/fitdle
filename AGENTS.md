@@ -32,7 +32,7 @@ translation [README.zh-CN.md](README.zh-CN.md).
   environment cannot run something, say exactly which checks did not run in the
   report so the owner can run them locally; never claim untested work passes.
 - Each change is made in its own directory and then merged into the local `dev`
-  branch, which is pushed to `github/dev` (no CI runs there). Open/merge PRs
+  branch, which is pushed to `github/dev` (CI runs only sde-check and build there). Open/merge PRs
   into `main`, tag, release, publish Pages or images only on an explicit request.
   Never commit on `main`.
 - `CHANGELOG.md` is written (in Chinese) only at a release, as one section. A
@@ -1151,7 +1151,7 @@ test reads `dist/`.
   `release-check` (`scripts/check-release.mjs`: for program changes, version newer
   than main and a single CHANGELOG section for it; see *Release notes*) only.
   `image`, `release`, `pages-build` and `pages` run only after a push to
-  `main` (or a manual run on `main`); pushes to `dev` trigger nothing. No workflow
+  `main` (or a manual run on `main`); pushes to `dev` run only `sde-check` and `build`. No workflow
   changes `dev`.
 - `image-check` (pull requests only, after `build`) builds the all-in-one image
   from the same build files with `REUSE_BUILD_CACHE=1` and never pushes it, then

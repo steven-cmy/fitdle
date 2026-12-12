@@ -1,14 +1,14 @@
 name: CI
 
-# Day-to-day work goes to dev, which does not trigger CI. A pull request into
-# main checks, tests and builds the container image without pushing it
+# A push to dev runs sde-check and build (data, tests); it builds no image and
+# publishes nothing. A pull request into main checks, tests and builds the container image without pushing it
 # (sde-check, build, release-check, image-check). After the PR is merged, the
 # push to main deploys GitHub Pages and, for a package.json version without a
 # GitHub Release, publishes the container image to GHCR and creates the Release.
 # Manual runs publish only when started on main, and always push the image.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     branches: [main]
   workflow_dispatch:
