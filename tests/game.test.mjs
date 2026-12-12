@@ -49,7 +49,7 @@ import {
   victimIsWatched,
   weightedRendezvousOrder,
 } from '../js/game.js';
-import { buildClues, auditSimulationItems, propulsionPriority, clueMatchesShip, EQUIPMENT_SLOT_ORDER, getEquipment, humanBucketKey, moduleFitSize, selectAuditFallbacks, STANDARD_DEFENSE_RANGE } from '../js/clues.js';
+import { buildClues, auditSimulationItems, buildAuditKillmail, propulsionPriority, clueMatchesShip, EQUIPMENT_SLOT_ORDER, getEquipment, humanBucketKey, moduleFitSize, selectAuditFallbacks, STANDARD_DEFENSE_RANGE } from '../js/clues.js';
 import { buildRevealPlan, computeRevealed, computeTimedRevealed, DEFAULT_REVEAL_CONFIG, timedRevealTotal } from '../js/reveal.js';
 import { MESSAGES, resolveLocale } from '../js/i18n.js';
 import { formatGameDayStart, parseGameDayStartMinutes, resolveGameDayStart } from '../js/game.js';
@@ -1788,6 +1788,39 @@ test('zkillboard usage rank falls back to last place and kill value uses the tar
   assert.equal(built.clues.find((clue) => clue.k === 'losses90')?.v, 4);
   assert.equal(built.clues.find((clue) => clue.k === 'danger')?.v, 33.3);
   assert.equal(built.clues.find((clue) => clue.k === 'kbValue')?.v, 222);
+});
+
+test('shared audit killmail keeps one propulsion module and drops the cloak', () => {
+  const modules = {
+    41249: { name: '50000MN Microwarpdrive I', groupID: 46, metaLevel: 0 },
+    12084: { name: '500MN Microwarpdrive II', groupID: 46, metaLevel: 5 },
+    41236: { name: '10000MN Afterburner I', groupID: 46, metaLevel: 0 },
+    11577: { name: 'Improved Cloaking Device II', groupID: 330, metaLevel: 5 },
+    15812: { name: 'Republic Fleet Overdrive Injector', groupID: 98, metaLevel: 8 },
+  };
+  const killmail = {
+    killmail_id: 139535177,
+    victim: {
+      ship_type_id: 23911,
+      items: [
+        { flag: 21, item_type_id: 41249, quantity_destroyed: 1 },
+        { flag: 22, item_type_id: 12084, quantity_destroyed: 1 },
+        { flag: 23, item_type_id: 41236, quantity_destroyed: 1 },
+        { flag: 31, item_type_id: 11577, quantity_destroyed: 1 },
+        { flag: 14, item_type_id: 15812, quantity_destroyed: 1 },
+        { flag: 5, item_type_id: 15812, quantity_destroyed: 1 },
+      ],
+    },
+  };
+  const ids = (audit) => audit.victim.items.map((item) => item.item_type_id);
+  assert.deepEqual(ids(buildAuditKillmail(killmail, new Map(), { modules })), [41249, 15812, 15812]);
+  // A fallback replaces fitted modules only; cargo (flag 5) keeps its type.
+  const withFallback = buildAuditKillmail(killmail, new Map([[15812, 15813]]), { modules });
+  assert.deepEqual(ids(withFallback), [41249, 15813, 15812]);
+  assert.equal(withFallback.victim.items.filter((item) => modules[item.item_type_id]?.groupID === 46).length, 1);
+  assert.ok(!withFallback.victim.items.some((item) => modules[item.item_type_id]?.groupID === 330));
+  const empty = { victim: {} };
+  assert.equal(buildAuditKillmail(empty, new Map(), { modules }), empty);
 });
 
 test('audit simulation keeps one propulsion module and marks cloaks', () => {

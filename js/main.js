@@ -23,7 +23,7 @@ import {
 } from './game.js';
 import { claimGroups, claimSeed, pickClaimDebrief, pickClaimGroup, pickClaimMemo } from './claim.js';
 import { detectLocale, createI18n, isLocale, LOCALES, LOCALE_META } from './i18n.js';
-import { buildClues, auditSimulationItems, getEquipment, selectAuditFallbacks, EQUIPMENT_SLOT_ORDER } from './clues.js';
+import { buildClues, buildAuditKillmail, getEquipment, selectAuditFallbacks, EQUIPMENT_SLOT_ORDER } from './clues.js';
 import { retryAfterMs } from './retry-after.js';
 import { slimKillmails } from './killmail.js';
 import { buildUserAgent, publicSite } from './user-agent.js';
@@ -1762,19 +1762,7 @@ function auditFallbackByModule() {
 }
 
 function auditCalculationKillmail(killmail) {
-  const fallbacks = auditFallbackByModule();
-  if (!killmail?.victim?.items) return killmail;
-  return {
-    ...killmail,
-    victim: {
-      ...killmail.victim,
-      items: auditSimulationItems(killmail.victim.items.map((item) => {
-        if (Number(item.flag) === 5) return item;
-        const fallback = fallbacks.get(Number(item.item_type_id));
-        return fallback ? { ...item, item_type_id: fallback } : item;
-      }), state.refs),
-    },
-  };
+  return buildAuditKillmail(killmail, auditFallbackByModule(), state.refs);
 }
 
 async function fetchModuleDetails() {

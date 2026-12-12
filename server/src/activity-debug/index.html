@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FITDLE activity debug</title>
+<style>
+  body { margin: 0; padding: 10px; background: #0b0f14; color: #cfd8e3; font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  h2 { font-size: 14px; margin: 14px 0 4px; color: #7fb3d5; }
+  section { border: 1px solid #243040; padding: 6px 8px; margin: 6px 0; }
+  button, select, input { font: inherit; padding: 5px 9px; margin: 2px 4px 2px 0; background: #18222e; color: #cfd8e3; border: 1px solid #3a4a5e; }
+  pre, textarea { background: #05080b; border: 1px solid #1c2733; padding: 4px; margin: 4px 0; white-space: pre-wrap; word-break: break-all; font: 12px/1.35 ui-monospace, monospace; }
+  textarea { width: 100%; box-sizing: border-box; height: 120px; color: #cfd8e3; }
+  .ok { color: #6fcf97; } .bad { color: #eb5757; } .dim { color: #7a8794; }
+</style>
+</head>
+<body>
+<h1>FITDLE Discord 活动验证（实验，不是正式版）</h1>
+<pre id="env"></pre>
+<section>客户端：
+  <select id="label">
+    <option value="">（先选）</option>
+    <option>桌面客户端</option><option>网页 Chrome</option><option>网页 Safari</option><option>iOS</option><option>Android</option>
+  </select>
+  <button id="upload">上传结果</button> <span id="uploaded" class="dim"></span>
+</section>
+
+<h2>1 授权弹窗（authorize，prompt: none）</h2>
+<section><button id="b1">authorize</button>
+  弹出授权框了吗 <select data-note="1.dialog"><option value="">-</option><option>弹了</option><option>静默</option></select>
+  <pre id="o1"></pre></section>
+
+<h2>2 openExternalLink + 3 切出去再回来</h2>
+<section><button id="b2">打开外部登录页并开始每 2 秒轮询</button>
+  <div class="dim">在外部浏览器等约 30 秒，点页面上的 Finish，再回 Discord。</div>
+  弹出“离开 Discord”确认 <select data-note="2.confirm"><option value="">-</option><option>弹了</option><option>没弹</option></select>
+  手机打开的是 <select data-note="2.where"><option value="">-</option><option>系统浏览器</option><option>应用内浏览器</option><option>没反应</option><option>桌面/网页，不适用</option></select>
+  <pre id="o2"></pre></section>
+
+<h2>4 代理是否转发 Authorization 头</h2>
+<section><button id="b4">发送探测</button><pre id="o4"></pre></section>
+
+<h2>5 WebSocket 经代理（保持 3 分钟）</h2>
+<section><button id="b5">开始</button><pre id="o5"></pre></section>
+
+<h2>6 活动实例接口（Bot 令牌）</h2>
+<section><button id="b6">查询活动实例</button>
+  <div class="dim">授权前按一次，授权后再按一次；同频道第二个人也按；全部退出重开后再按。</div>
+  第二个人 instance 一样吗 <select data-note="6.second"><option value="">-</option><option>一样</option><option>不一样</option><option>没测</option></select>
+  全员退出重开后 <select data-note="6.reopen"><option value="">-</option><option>一样</option><option>变了</option><option>没测</option></select>
+  <pre id="o6"></pre></section>
+
+<h2>7 sessionStorage 寿命</h2>
+<section><button id="b7a">写入新值</button><button id="b7b">整页重新加载</button>
+  <div class="dim">完全关闭活动再打开后，看“当前值”是否为空。</div><pre id="o7"></pre></section>
+
+<h2>汇总</h2>
+<textarea id="summary" readonly></textarea>
+<pre id="log"></pre>
+<script type="module" src="/activity-debug.js"></script>
+</body>
+</html>

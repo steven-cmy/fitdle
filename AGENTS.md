@@ -32,7 +32,7 @@ translation [README.zh-CN.md](README.zh-CN.md).
   environment cannot run something, say exactly which checks did not run in the
   report so the owner can run them locally; never claim untested work passes.
 - Each change is made in its own directory and then merged into the local `dev`
-  branch, which is pushed to `github/dev` (no CI runs there). Open/merge PRs
+  branch, which is pushed to `github/dev` (CI runs only sde-check and build there). Open/merge PRs
   into `main`, tag, release, publish Pages or images only on an explicit request.
   Never commit on `main`.
 - `CHANGELOG.md` is written (in Chinese) only at a release, as one section. A
@@ -397,9 +397,10 @@ used for target selection.
   measures the dealer as much as the target. Do not mix it with the others when
   choosing targets. A race round that ends before it is settled records nothing
   for that round, including players who had already won or lost in it: the host
-  ending the session, the last player leaving, or the room being closed. Rooms
-  are not restored after a restart, so a round running at that moment is never
-  recorded either. The single-player UPDATE and its counter write are not one
+  ending the session, the last player leaving, or the room being closed. After
+  a restart rooms and seats come back as lobbies (`restoreRooms`, from the
+  `rooms` snapshots, which keep each seat's sign-in key); a running match is not
+  restored, so a round running at that moment is never recorded either. The single-player UPDATE and its counter write are not one
   transaction, so a crash between the two loses that one play.
 - Writing statistics is best effort. A failing write (full disk, locked
   database) is caught inside `stats.mjs`, logged as one warning without any id,
@@ -855,6 +856,14 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   inline script imports `js/activity.js` (`startActivityLinks`: SDK handshake and
   the same listener, no URL mappings). The build versions that import.
 
+- `ACTIVITY_DEBUG=1` (default off) enables `server/src/activity-debug.mjs`: inside an
+  Activity the home address redirects to `/activity-debug`, a probe page for the
+  open questions of the planned Activity login (authorize, external link,
+  Authorization header through the proxy, WebSocket, instance lookup with the bot
+  token, sessionStorage). It uses `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and
+  `DISCORD_BOT_TOKEN` from the environment, touches no database, session or room,
+  and never returns or logs tokens or full IDs. Off, its routes are 404. Steps and
+  pass criteria: `docs/activity-debug-test.md`.
 - A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
   logos and bar without text (`addMiniScreen`, size query in
   `styles/photon.css`). CSS alone shows and hides it; nothing pauses or
@@ -1151,7 +1160,7 @@ test reads `dist/`.
   `release-check` (`scripts/check-release.mjs`: for program changes, version newer
   than main and a single CHANGELOG section for it; see *Release notes*) only.
   `image`, `release`, `pages-build` and `pages` run only after a push to
-  `main` (or a manual run on `main`); pushes to `dev` trigger nothing. No workflow
+  `main` (or a manual run on `main`); pushes to `dev` run only `sde-check` and `build`. No workflow
   changes `dev`.
 - `image-check` (pull requests only, after `build`) builds the all-in-one image
   from the same build files with `REUSE_BUILD_CACHE=1` and never pushes it, then
@@ -1196,9 +1205,10 @@ test reads `dist/`.
   persistent `/data` volume for SQLite. Without `SESSION_SECRET` the server
   makes a random secret at every start, keeps it in memory only (nothing is
   written) and logs a red warning (plain text when stdout is not a terminal or
-  `NO_COLOR` is set): every restart then signs everybody out, and the alternative,
-  the default published in the source, would make the Daily predictable and
-  sessions forgeable. Setting a fixed long random value ends the warning. Daily
+  `NO_COLOR` is set): every restart then changes case numbers and the seed of a Daily not yet
+  pinned (sign-in is not affected: sessions are random tokens), and the
+  alternative, the default published in the source, would make the Daily and
+  the case numbers predictable. Setting a fixed long random value ends the warning. Daily
   targets already stored in `daily_pins` are not affected by restarts.
 - Boolean variables accept `1/true/yes/on` and `0/false/no/off` (any case); an
   unrecognised value warns at start and the default is used.

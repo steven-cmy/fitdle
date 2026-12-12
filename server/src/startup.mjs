@@ -19,9 +19,9 @@ export function sessionSecretWarnings(config = defaultConfig, { color = wantsCol
   if (config.sessionSecretSource !== 'random') return [];
   return [
     'SESSION_SECRET is not set: a random temporary secret was generated for this run.',
-    'Consequence: every restart invalidates all sign-in sessions and everyone has to sign in again.',
-    'Why it is generated: the only alternative is the secret published in the source code, which would make the Daily target predictable and sign-in sessions forgeable.',
-    "Fix: set a fixed long random SESSION_SECRET in the environment (for example: node -e \"console.log(require('crypto').randomBytes(32).toString('base64url'))\"); restarts then keep sessions. Daily targets already stored are not affected by restarts.",
+    'Consequence: every restart changes the case numbers and the Daily seed of any day not yet pinned. Sign-in is not affected.',
+    'Why it is generated: the only alternative is the secret published in the source code, which would make the Daily target and the case numbers predictable.',
+    "Fix: set a fixed long random SESSION_SECRET in the environment (for example: node -e \"console.log(require('crypto').randomBytes(32).toString('base64url'))\"); restarts then keep case numbers. Daily targets already stored are not affected by restarts.",
   ].map((line) => red(line, color));
 }
 

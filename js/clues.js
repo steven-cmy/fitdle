@@ -110,6 +110,27 @@ export function auditSimulationItems(items, refs) {
   });
 }
 
+/**
+ * The audit input of a killmail: mutated modules stand in by their slot-tier
+ * representative (`fallbacks`: module type id to representative type id), cargo
+ * is untouched, then the propulsion and cloak rules apply. Shared by the page
+ * and the service.
+ */
+export function buildAuditKillmail(killmail, fallbacks, refs) {
+  if (!killmail?.victim?.items) return killmail;
+  return {
+    ...killmail,
+    victim: {
+      ...killmail.victim,
+      items: auditSimulationItems(killmail.victim.items.map((item) => {
+        if (Number(item.flag) === 5) return item;
+        const fallback = fallbacks?.get(Number(item.item_type_id));
+        return fallback ? { ...item, item_type_id: fallback } : item;
+      }), refs),
+    },
+  };
+}
+
 function weaponFamilyOf(module, weaponGroups = null) {
   const mapped = weaponGroups?.[module?.groupID] || WEAPON_GROUPS.get(Number(module?.groupID));
   if (mapped) return mapped;

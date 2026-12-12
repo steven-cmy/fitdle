@@ -107,7 +107,7 @@ npm run server:start      # http://127.0.0.1:8787
 
 ## CI
 
-GitHub Actions（[.github/workflows/ci.yml](.github/workflows/ci.yml)）：向 `main` 的 PR 只做构建、测试，以及不推送的镜像构建和启动检查；改动了程序时要求新版本号和 CHANGELOG 章节，只改文档或 `.github/` 时不要求（日常推送到 `dev` 不触发任何流程）；合并到 `main` 后部署 [GitHub Pages](https://steven-cmy.github.io/fitdle/)（静态见习版）；当前版本还没有 Release 时，同时推送镜像到 GHCR，并在 CHANGELOG 有对应章节时创建 Release；已发布过的版本不会重复推送镜像，除非手动运行工作流。向 `main` 的 PR 用普通合并提交（merge commit）合并，之后 `dev` 无需重置，直接继续开发。
+GitHub Actions（[.github/workflows/ci.yml](.github/workflows/ci.yml)）：向 `main` 的 PR 只做构建、测试，以及不推送的镜像构建和启动检查；改动了程序时要求新版本号和 CHANGELOG 章节，只改文档或 `.github/` 时不要求（推送到 `dev` 会跑构建和测试，不构建镜像、不发布）；合并到 `main` 后部署 [GitHub Pages](https://steven-cmy.github.io/fitdle/)（静态见习版）；当前版本还没有 Release 时，同时推送镜像到 GHCR，并在 CHANGELOG 有对应章节时创建 Release；已发布过的版本不会重复推送镜像，除非手动运行工作流。向 `main` 的 PR 用普通合并提交（merge commit）合并，之后 `dev` 无需重置，直接继续开发。
 
 ## License
 

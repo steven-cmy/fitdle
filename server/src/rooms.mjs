@@ -303,14 +303,82 @@ export function evictExpiredRooms(at = now()) {
 }
 
 function writeRoom(room) {
+  const base = roomState(room);
+  // The sign-in key of each seat is kept in the database only, so a restart can
+  // tell whose seat it is; it never reaches a client.
   const state = {
-    ...roomState(room),
+    ...base,
+    players: base.players.map((entry) => ({ ...entry, nameKey: room.players.get(entry.id)?.nameKey || null })),
     passwordHash: room.passwordHash,
     bigRound: room.bigRound,
   };
   statement(`INSERT INTO rooms(code, state_json, updated_at, expires_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(code) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at, expires_at = excluded.expires_at`)
     .run(room.code, JSON.stringify(state), now(), room.expiresAt);
+}
+
+/**
+ * Read the rooms of the last run back after a restart: the room and its seats
+ * only. A running match cannot be rebuilt (timers, targets), so every room comes
+ * back as a lobby; seated players have the reconnect grace to return.
+ */
+export function restoreRooms({ log } = {}) {
+  const at = now();
+  let restored = 0;
+  const rows = statement('SELECT code, state_json, expires_at FROM rooms WHERE expires_at > ?').all(at);
+  for (const row of rows) {
+    if (ROOMS.has(row.code)) continue;
+    let state;
+    try {
+      state = JSON.parse(row.state_json);
+    } catch {
+      log?.warn('a stored room could not be read and was skipped');
+      continue;
+    }
+    const seats = Array.isArray(state?.players) ? state.players : [];
+    // Snapshots of earlier releases carry no sign-in key: nobody could take a seat.
+    if (!seats.length || seats.some((seat) => !seat?.id || !seat.nameKey)) continue;
+    const players = new Map();
+    for (const seat of seats) {
+      players.set(String(seat.id), {
+        id: String(seat.id),
+        name: String(seat.name || ''),
+        nameKey: String(seat.nameKey),
+        characterId: seat.characterId == null ? null : Number(seat.characterId),
+        color: seat.color || '',
+        connected: false,
+        spectator: false,
+        score: Number(seat.score) || 0,
+        lastChatAt: 0,
+        chatWindowStart: 0,
+        chatCount: 0,
+        ws: null,
+      });
+    }
+    const room = {
+      code: row.code,
+      passwordHash: String(state.passwordHash || ''),
+      ownerId: state.ownerId,
+      players,
+      phase: 'lobby',
+      gameplay: state.gameplay ?? null,
+      settings: normalizeRoomSettings({
+        bigRounds: config.roomArbitrationBigRounds,
+        raceDurationMs: config.roomTimedDurationMinutes * 60 * 1000,
+        allowEmpty: true,
+      }, state.settings || {}),
+      match: null,
+      bigRound: null,
+      createdAt: Number(state.createdAt) || at,
+      expiresAt: row.expires_at,
+    };
+    ensureOwner(room);
+    ROOMS.set(room.code, room);
+    for (const player of players.values()) startGrace(room, player);
+    persist(room);
+    restored += 1;
+  }
+  return restored;
 }
 
 function changed(room) {

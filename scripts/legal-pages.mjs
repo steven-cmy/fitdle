@@ -192,7 +192,7 @@ const DOCUMENTS = {
           ],
         ]],
         ['Access and deletion', [
-          'There is no self-service account deletion. To ask for access to, correction of or deletion of your data, open an issue at {issues}. Issues are public: state only your character name and the request, and never include passwords or tokens. The maintainer may ask you to show that the character is yours. The maintainer’s online deployment keeps no backups of the database and does not retain server logs.',
+          'There is no self-service account deletion. To ask for access to, correction of or deletion of your data, open an issue at {issues}. Issues are public: state only your character name and the request, and never include passwords or tokens. The maintainer may ask you to show that the character is yours. The maintainer’s online deployment keeps backups of the database on the maintainer’s own server and does not retain server logs.',
         ]],
         ['Minors', [
           'The service is not directed at children and does not ask for anyone’s age. If you are a minor, use it only with the permission of a parent or guardian. A parent or guardian can request deletion as described above.',
@@ -271,7 +271,7 @@ const DOCUMENTS = {
           ],
         ]],
         ['查询与删除', [
-          '目前没有自助删除账号的功能。如需查询、更正或删除你的数据，请在 {issues} 提交 issue。issue 是公开的，请只写角色名和请求内容，不要写密码或令牌。维护者可能要求你证明该角色属于你。维护者的在线部署不做数据库备份，也不保留服务器日志。',
+          '目前没有自助删除账号的功能。如需查询、更正或删除你的数据，请在 {issues} 提交 issue。issue 是公开的，请只写角色名和请求内容，不要写密码或令牌。维护者可能要求你证明该角色属于你。维护者的在线部署会在维护者自己的服务器上备份数据库，但不保留服务器日志。',
         ]],
         ['未成年人', [
           '本服务并非面向儿童，也不询问任何人的年龄。未成年人请在父母或监护人同意后使用。父母或监护人可以按上述方式申请删除。',
