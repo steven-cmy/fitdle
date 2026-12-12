@@ -125,6 +125,9 @@ Read from CCP's Static Data Export (build 3724492 and the release of 2026-11-24)
 - German, Russian and partly French/Spanish SDE keep many item names in English. Those
   names stay English (Tripped Power Circuit, Frozen Corpse, Plastic Wrap).
 - The SCC abbreviation is CCS in Spanish (corporation description).
+- Activity (Discord): the Discord feature, kept as Activity in English and in the languages with no
+  established wording; Chinese uses 活动. The channel room of an Activity is 频道房间 (zh), never a
+  "voice room".
 
 ## Rules
 
