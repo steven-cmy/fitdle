@@ -26,30 +26,49 @@ const post = (path, body, headers = {}) => api(path, { method: 'POST', headers: 
 const probe = () => `fitdle-debug-${crypto.randomUUID().replaceAll('-', '')}`;
 
 // Discord's SDK answers to the origin in document.referrer; after a reload inside the frame that is this page.
-if (document.referrer && new URL(document.referrer).origin === location.origin) {
-  Object.defineProperty(document, 'referrer', { configurable: true, get: () => '' });
+const handshakeInfo = { framed: window.parent !== window, params: [...new URLSearchParams(location.search).keys()], referrerOrigin: '', referrerOverridden: false };
+if (document.referrer) {
+  handshakeInfo.referrerOrigin = new URL(document.referrer).origin === location.origin ? 'self' : 'other';
+  if (handshakeInfo.referrerOrigin === 'self') {
+    Object.defineProperty(document, 'referrer', { configurable: true, get: () => '' });
+    handshakeInfo.referrerOverridden = true;
+  }
 }
 
 const clientId = /^(\d+)\.discordsays\.com$/i.exec(location.hostname)?.[1] || '';
 let sdk = null;
 let sdkError = '';
+let sdkWaitMs = 0;
+let lateReadyMs = 0;
 let authorizedUserId = '';
-if (clientId) {
+const nav = performance.getEntriesByType('navigation')[0];
+function renderEnv() {
+  R.env = {
+    sdk: Boolean(sdk) && !sdkError, sdkError, waitMs: sdkWaitMs, lateReadyMs, platform: sdk?.platform || '-', instance: mask(sdk?.instanceId),
+    channel: mask(sdk?.channelId), guild: mask(sdk?.guildId), navigation: nav?.type || '-', ...handshakeInfo,
+  };
+  $('env').textContent = `SDK: ${R.env.sdk ? `ready after ${lateReadyMs || sdkWaitMs} ms` : `no (${sdkError || 'not inside Discord'})`}  platform: ${R.env.platform}\ninstance ${R.env.instance}  channel ${R.env.channel}  guild ${R.env.guild}\nhost ${location.host}\nframed ${handshakeInfo.framed}  referrer ${handshakeInfo.referrerOrigin || 'none'}${handshakeInfo.referrerOverridden ? ' (cleared)' : ''}  params ${handshakeInfo.params.join(',') || 'none'}  navigation ${R.env.navigation}`;
+  refresh();
+}
+async function handshake() {
+  sdk = null; sdkError = ''; sdkWaitMs = 0; lateReadyMs = 0;
+  if (!clientId) return;
+  const started = performance.now();
   try {
     const { DiscordSDK } = await import('/vendor/discord-sdk/embedded-app-sdk.js');
     sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
-    await Promise.race([sdk.ready(), new Promise((_, reject) => setTimeout(() => reject(new Error('ready timeout')), 15000))]);
+    const ready = sdk.ready();
+    // Not given up for good: a late answer still turns the SDK on.
+    ready.then(() => { if (sdkError) { sdkError = ''; lateReadyMs = Math.round(performance.now() - started); renderEnv(); } }, () => {});
+    await Promise.race([ready, new Promise((_, reject) => setTimeout(() => reject(new Error('ready timeout 20s')), 20000))]);
   } catch (error) {
     sdkError = String(error?.message || error);
   }
+  sdkWaitMs = Math.round(performance.now() - started);
 }
-const nav = performance.getEntriesByType('navigation')[0];
-R.env = {
-  sdk: Boolean(sdk) && !sdkError, sdkError, platform: sdk?.platform || '-', instance: mask(sdk?.instanceId),
-  channel: mask(sdk?.channelId), guild: mask(sdk?.guildId), navigation: nav?.type || '-',
-};
-$('env').textContent = `SDK: ${R.env.sdk ? 'ready' : `no (${sdkError || 'not inside Discord'})`}  platform: ${R.env.platform}\ninstance ${R.env.instance}  channel ${R.env.channel}  guild ${R.env.guild}\nhost ${location.host}`;
-refresh();
+await handshake();
+renderEnv();
+$('rehandshake').onclick = async () => { $('env').textContent = '握手中…'; await handshake(); renderEnv(); };
 const needSdk = (id) => { if (sdk && !sdkError) return true; show(id, 'SDK 不可用（不在 Discord 里，或握手失败）'); return false; };
 
 // 1

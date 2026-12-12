@@ -64,7 +64,7 @@ test('link: pending, done from the external page, poll needs the secret', async 
   const poll = (secret) => realFetch(`${base}${B}/link/${link.linkId}`, { headers: { authorization: `Bearer ${secret}` } });
   assert.equal((await poll('wrong')).status, 404);
   assert.equal((await (await poll(link.pollSecret)).json()).status, 'pending');
-  assert.equal((await realFetch(`${base}${B}/ext?link=${link.linkId}`, { method: 'POST' })).status, 200);
+  assert.equal((await realFetch(`${base}${B}/ext?link=${link.linkId}&finish=1`)).status, 200);
   const done = await (await poll(link.pollSecret)).json();
   assert.equal(done.status, 'done');
   assert.equal(done.polls, 2);
