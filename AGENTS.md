@@ -818,9 +818,11 @@ and goes on.
 
 ## Discord Activity
 
-Phase one: only the host launches the Activity in a voice channel and plays
-offline; others watch through Discord screen sharing. Gameplay is unchanged and
-the service has no Discord code (no OAuth, no token exchange, cookies untouched).
+Phase one: the host launches the Activity in a voice channel and plays offline;
+others watch through Discord screen sharing. Phase two (`ACTIVITY_LOGIN`, off by
+default; *Activity sign-in* below) lets each player sign in with EVE inside it.
+Gameplay is unchanged. With `ACTIVITY_LOGIN` off the service has no Discord
+code on the player path (no OAuth, no token exchange, cookies untouched).
 
 - One `dist/` serves both. Activity mode exists only when the address has
   Discord's `frame_id` parameter (`js/activity.js`). Without it the SDK is not
@@ -838,8 +840,9 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   `/` → `fitdle.itworks.cc` (the all-in-one deployment). A new third-party
   host that the page requests needs an entry in `MAPPED_SERVICES` and the portal,
   and no path of the site may start with one of these prefixes.
-- An Activity offers no EVE sign-in (`ssoAvailable` is false), so it is the
-  trainee desk; Daily and multiplayer say the site is offline only.
+- An Activity offers EVE sign-in only when `/api/v1/meta` has
+  `features.activityLogin` (`ssoAvailable`); otherwise it is the trainee desk and
+  Daily and multiplayer say the site is offline only.
 - Full page loads keep Discord's query parameters (the SDK requires them): build
   new addresses from `location.href`, or use `activityHomeHref`.
 - Share links, the legal notice and the ESI site identifier use the canonical
@@ -855,6 +858,45 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
 - The terms and privacy pages are separate documents: inside an Activity their
   inline script imports `js/activity.js` (`startActivityLinks`: SDK handshake and
   the same listener, no URL mappings). The build versions that import.
+
+### Activity sign-in
+
+- `ACTIVITY_LOGIN=1` plus `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+  `DISCORD_BOT_TOKEN` and a working EVE SSO enable it (`activityLoginEnabled()` in
+  `server/src/config.mjs`). Off, every route below is 404, a Bearer header is ignored
+  and `features.activityLogin` is false. The Discord OAuth2 redirect `https://127.0.0.1`
+  must be registered; the token exchange sends no `redirect_uri`.
+- The frame is cross-site, so there is no cookie. The page keeps a bearer token in
+  `sessionStorage` (`fitdle:v1:activity-session`) bound to the `instance_id` and
+  `launch_id` of its address; never localStorage. A reload cannot redo the SDK handshake
+  (Discord answers one per frame), so the token is restored from storage and sign-in
+  after a reload needs the Activity to be reopened (`activity.reopen`).
+- Flow (`server/src/activity-login.mjs`, `js/activity-login.js`, loaded on demand):
+  `authorize` (scope `identify`, `prompt: none`) → `POST /api/v1/activity/link`
+  (code, instance id; the service exchanges the code and learns the Discord user) → the
+  page opens `/activity-login?link=<id>` in the player's browser (`openExternalLink`) →
+  EVE SSO there (`/auth/eve/start?link=`, `oauth_states.link_id`); the callback completes
+  the link and sets **no** cookie session → the Activity polls
+  `GET /activity/link/:id` with its poll secret and receives the token once.
+- Everything lives in memory: links (10 min, 500 max), sessions (idle 3 min — the page
+  pings `POST /activity/ping` every 60 s and on becoming visible — absolute 12 h,
+  2000 max), the instance cache (30 s). A restart signs everyone out. The token is stored
+  as a hash. A session is bound to the Discord key, the instance id and the character; a
+  new sign-in of the same character, a replaced account or logout ends it.
+  `discordKey` and `channelKey` are HMACs with a key derived from `SESSION_SECRET`; raw
+  Discord and channel IDs are never stored, logged or returned. `/api/v1/activity/link/<id>`
+  is redacted in the request log. Tokens, secrets and the poll secret never appear in a URL
+  except the one-time `link` id.
+- The room socket has no cookie: its first message is `{t:'auth', token}` (5 s limit,
+  `1008 unauthorized` otherwise); the token is never in the address.
+- Channel rooms: `POST /api/v1/activity/room` asks Discord (bot token,
+  `/applications/{id}/activity-instances/{instanceId}`) who is in the instance; only a
+  participant gets in (`403 not-in-instance`, `502 discord-unavailable`). One room per
+  `channelKey` (`CHANNEL_ROOMS`, kept in the room snapshot as `channelKey`); the first one
+  becomes the owner; a channel room is deleted when its last player leaves. Manual
+  create/join by code still works. Room scores stay room-only.
+- Known untested clients: web (Chrome, Safari), iOS, Android. Desktop findings:
+  `docs/activity-login-findings.md`.
 
 - `ACTIVITY_DEBUG=1` (default off) enables `server/src/activity-debug.mjs`: `/api/v1/meta`
   then carries `features.activityDebug` and, inside an Activity, `js/activity-debug-button.js`

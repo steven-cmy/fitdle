@@ -82,6 +82,14 @@ const allowedOrigins = publicOrigin && apiOrigin && publicOrigin !== apiOrigin ?
 const production = process.env.NODE_ENV === 'production';
 const loopback = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(publicOrigin ? new URL(publicOrigin).hostname : '');
 const devAuth = boolEnv('FITDLE_DEV_AUTH', false);
+// Sign-in inside a Discord Activity: off unless asked for and fully configured.
+const activityLoginRequested = boolEnv('ACTIVITY_LOGIN', false);
+const discordClientId = String(process.env.DISCORD_CLIENT_ID || '').trim();
+const discordClientSecret = String(process.env.DISCORD_CLIENT_SECRET || '').trim();
+const discordBotToken = String(process.env.DISCORD_BOT_TOKEN || '').trim();
+if (activityLoginRequested && !(discordClientId && discordClientSecret && discordBotToken)) {
+  warnings.push('ACTIVITY_LOGIN is on but DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET or DISCORD_BOT_TOKEN is missing; Activity sign-in stays off');
+}
 if (production && devAuth && !loopback) {
   warnings.push('FITDLE_DEV_AUTH is ignored: it would let anyone sign in as any pilot');
 }
@@ -176,6 +184,13 @@ export const config = {
     metadataUrl: process.env.EVE_SSO_METADATA_URL || 'https://login.eveonline.com/.well-known/oauth-authorization-server',
     scope: 'publicData',
   },
+  // Never exposed: the secret and the bot token stay on the service.
+  activity: {
+    requested: activityLoginRequested,
+    clientId: discordClientId,
+    clientSecret: discordClientSecret,
+    botToken: discordBotToken,
+  },
   userAgent: buildUserAgent({
     version: readJson(path.join(ROOT, 'package.json'), {}).version,
     repo: 'https://github.com/steven-cmy/fitdle',
@@ -214,6 +229,12 @@ export const config = {
   // Short, because a sign-in is the only time the owner of a character is checked.
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
 };
+
+/** Activity sign-in is wanted and every value it needs is present (and the EVE sign-in it ends in). */
+export function activityLoginEnabled() {
+  const { requested, clientId, clientSecret, botToken } = config.activity;
+  return requested && Boolean(clientId && clientSecret && botToken) && ssoConfigured();
+}
 
 export function ssoConfigured() {
   return Boolean(config.eve.clientId && config.eve.clientSecret && config.eve.redirectUri);

@@ -15,6 +15,8 @@ const ERROR_CODES = new Set([
   'room-not-found',
   'wrong-password',
   'room-full',
+  'not-in-instance',
+  'discord-unavailable',
   'login-required',
   'clue-required',
   'clue-weight-required',
@@ -83,8 +85,10 @@ const region = (name, tag = 'div') => `<${tag} class="room-region" data-region="
  * never replaced by an unrelated room message.
  */
 export class RoomSurface {
-  constructor({ api, t, refs, catalog, locale, maxPlayers = 8, roomLimits = {}, imagesBase = '', int, onClose, onViewChange, onArbitrationState, onKicked, onEndlessPrepare, onEndlessStart, onEndlessLoaded, onEndlessRoundResult, onRoundEvent, onRaceState, onLeave, onRoomUpdate, onOutdated }) {
+  constructor({ api, t, refs, catalog, locale, maxPlayers = 8, roomLimits = {}, imagesBase = '', int, onClose, onViewChange, onArbitrationState, onKicked, onEndlessPrepare, onEndlessStart, onEndlessLoaded, onEndlessRoundResult, onRoundEvent, onRaceState, onLeave, onRoomUpdate, onOutdated, channelRoom = false }) {
     this.api = api;
+    // Inside a signed-in Discord Activity the lobby offers the room of the channel.
+    this.channelRoom = Boolean(channelRoom);
     this.t = t;
     this.refs = refs;
     this.catalog = catalog;
@@ -453,6 +457,13 @@ export class RoomSurface {
           <div class="room-list-head">
             <h3>${esc(this.t('room.createRoom'))} / ${esc(this.t('room.joinRoom'))}</h3>
           </div>
+          ${this.channelRoom ? `<div class="room-lobby-card">
+            <div class="room-card-head">
+              <span class="mp-kicker">${esc(this.t('activity.channelRoom'))}</span>
+              <strong>${esc(this.t('activity.channelRoomHint'))}</strong>
+            </div>
+            <button class="button primary" type="button" data-room-channel>${icon('arrowRight')} ${esc(this.t('activity.channelRoom'))}</button>
+          </div>` : ''}
           <div class="room-lobby-grid">
             <form class="room-lobby-card" data-room-form="create">
               <div class="room-card-head">
@@ -692,7 +703,8 @@ export class RoomSurface {
   onPanelClick(event) {
     const button = event.target.closest('button');
     if (!button || button.classList.contains('hold-button')) return;
-    if (button.matches('[data-room-copy]')) this.copyRoomLink(button);
+    if (button.matches('[data-room-channel]')) this.joinChannelRoom();
+    else if (button.matches('[data-room-copy]')) this.copyRoomLink(button);
     else if (button.matches('[data-room-reset]')) this.send({ t: 'reset' });
     else if (button.matches('[data-room-publish]')) this.publishSelected();
     else if (button.matches('[data-room-leave]')) this.leaveRoom();
@@ -1002,6 +1014,16 @@ export class RoomSurface {
     }
   }
 
+  /** The room of this Discord channel: the service decides who may enter it. */
+  async joinChannelRoom() {
+    try {
+      this.applyJoin(await this.api.activityRoom());
+    } catch (error) {
+      this.error = error.code || error.message;
+      this.update();
+    }
+  }
+
   async joinRoom(code, password) {
     if (!code) return;
     try {
@@ -1066,6 +1088,9 @@ export class RoomSurface {
     // Events of a replaced socket must not affect the current connection.
     ws.addEventListener('open', () => {
       if (this.ws !== ws) return;
+      // An Activity has no cookie: its first message carries the sign-in token.
+      const token = this.api.activityToken?.();
+      if (token) ws.send(JSON.stringify({ t: 'auth', token }));
       this.connected = true;
       this.reconnectAttempts = 0;
       this.reconnectStartedAt = 0;

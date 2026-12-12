@@ -13,8 +13,15 @@ function url(path) {
   return `${API_BASE}${path}`;
 }
 
-async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } = {}) {
+/**
+ * The token of a Discord Activity. The Activity has no cookie, so every request
+ * carries it as a bearer token; the website never sets it.
+ */
+let ACTIVITY_TOKEN = '';
+
+async function request(path, { method = 'GET', body = null, timeoutMs = 20000, token = ACTIVITY_TOKEN } = {}) {
   const headers = body == null ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   // Online runs are only exchanged between a page and a service of the same protocol.
   if (path.startsWith('/api/v1/online/')) headers[RUN_PROTOCOL_HEADER] = String(RUN_PROTOCOL_VERSION);
   const response = await fetch(url(path), {
@@ -31,7 +38,8 @@ async function request(path, { method = 'GET', body = null, timeoutMs = 20000 } 
     payload = null;
   }
   // The session ended while the page was open: let the page offer a new sign-in.
-  if (response.status === 401) api.onUnauthorized?.();
+  // A refused poll secret or token of a request in flight is not a lost session.
+  if (response.status === 401 && token === ACTIVITY_TOKEN) api.onUnauthorized?.();
   if (!response.ok) {
     const error = new Error(payload?.error || `http-${response.status}`);
     error.status = response.status;
@@ -49,6 +57,12 @@ export const api = {
     api.base = API_BASE;
   },
   onUnauthorized: null,
+  /** An Activity signs in with a token instead of a cookie; an empty value forgets it. */
+  setToken(value) {
+    ACTIVITY_TOKEN = String(value || '');
+  },
+  hasToken: () => Boolean(ACTIVITY_TOKEN),
+  activityToken: () => ACTIVITY_TOKEN,
   me: () => request('/api/v1/auth/me', { timeoutMs: 4000 }),
   /** For a refusal that may or may not mean the session ended (a room socket). */
   async checkSession() {
@@ -64,7 +78,22 @@ export const api = {
   loginUrl(returnTo = location.pathname + location.search + location.hash) {
     return url(`/api/v1/auth/eve/start?return=${encodeURIComponent(returnTo)}`);
   },
-  logout: () => request('/api/v1/auth/logout', { method: 'POST' }),
+  async logout() {
+    // An Activity ends its own session; the cookie logout would leave the token alive.
+    if (ACTIVITY_TOKEN) {
+      try {
+        await request('/api/v1/activity/session', { method: 'DELETE', timeoutMs: 4000 });
+      } finally {
+        ACTIVITY_TOKEN = '';
+      }
+      return { ok: true };
+    }
+    return request('/api/v1/auth/logout', { method: 'POST' });
+  },
+  activityLink: (code, instanceId) => request('/api/v1/activity/link', { method: 'POST', body: { code, instanceId }, token: '' }),
+  activityPoll: (linkId, pollSecret) => request(`/api/v1/activity/link/${encodeURIComponent(linkId)}`, { token: pollSecret, timeoutMs: 8000 }),
+  activityPing: () => request('/api/v1/activity/ping', { method: 'POST', body: {}, timeoutMs: 8000 }),
+  activityRoom: () => request('/api/v1/activity/room', { method: 'POST', body: {}, timeoutMs: 30000 }),
   daily: () => request('/api/v1/online/daily', { timeoutMs: 60000 }),
   start: (gameplay, allowEmpty = true) => request('/api/v1/online/start', { method: 'POST', body: { gameplay, allowEmpty }, timeoutMs: 60000 }),
   guess: (runId, shipId, elapsedMs = 0) => request(`/api/v1/online/runs/${encodeURIComponent(runId)}/guess`, { method: 'POST', body: { shipId, elapsedMs }, timeoutMs: 10000 }),

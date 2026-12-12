@@ -13,7 +13,7 @@ import { LOCALES } from '../js/i18n.js';
 
 export const LEGAL_PAGES = ['terms', 'privacy'];
 export const LEGAL_LANGS = ['en', 'zh'];
-const UPDATED = '2026-11-29';
+const UPDATED = '2026-12-12';
 
 /** Shown above the English text to readers of the other interface languages. */
 export const ENGLISH_ONLY_NOTES = {
@@ -34,7 +34,7 @@ const DOCUMENTS = {
       intro: 'These terms apply to your use of the FITDLE service at {site} (the “service”). By using it you accept them. If you do not accept them, please do not use it.',
       sections: [
         ['The service', [
-          'FITDLE is a free puzzle game about EVE Online killmails. It offers trainee play without an account and, where the deployment provides it, signing in with EVE Online (EVE SSO) for the Daily puzzle, recorded results and multiplayer rooms. It can also be opened as a Discord Activity, which has no sign-in.',
+          'FITDLE is a free puzzle game about EVE Online killmails. It offers trainee play without an account and, where the deployment provides it, signing in with EVE Online (EVE SSO) for the Daily puzzle, recorded results and multiplayer rooms. It can also be opened as a Discord Activity, where, if the deployment provides it, you sign in with EVE Online through your browser.',
         ]],
         ['Unofficial fan project', [
           '{notice}',
@@ -80,7 +80,7 @@ const DOCUMENTS = {
       intro: '本条款适用于你使用 {site} 上的 FITDLE 服务（以下称“本服务”）。使用本服务即表示接受本条款；如不接受，请不要使用。',
       sections: [
         ['服务内容', [
-          'FITDLE 是一个以 EVE Online 击杀报告为题材的免费猜谜游戏。无需账号即可进行见习练习；在提供该功能的部署上，可以通过 EVE Online 单点登录（EVE SSO）游玩每日题目、记录战绩和使用多人房间。本服务也可以作为 Discord 活动打开，活动中没有登录功能。',
+          'FITDLE 是一个以 EVE Online 击杀报告为题材的免费猜谜游戏。无需账号即可进行见习练习；在提供该功能的部署上，可以通过 EVE Online 单点登录（EVE SSO）游玩每日题目、记录战绩和使用多人房间。本服务也可以作为 Discord 活动打开；在提供该功能的部署上，活动中可以通过浏览器用 EVE Online 登录。',
         ]],
         ['非官方粉丝作品', [
           '{notice}',
@@ -158,12 +158,13 @@ const DOCUMENTS = {
             'fitdle_session: keeps you signed in for up to 7 days. The database holds only a hash of it.',
             'fitdle_sso: ties a sign-in to the browser that started it, for up to 10 minutes.',
           ],
+          'Signing in inside a Discord Activity sets no session cookie: see “Discord Activity”.',
         ]],
         ['Data in your browser', [
-          'The site uses localStorage with names starting “fitdle:v1:”: language, font and display settings; the setting for killmails without a fit; puzzle progress; guesses not yet delivered to the service; and short-lived caches of public data (targets, zKillboard responses, names, item names and insurance prices). Some of these entries include your character name. They stay on your device; you can remove them by clearing the site data in your browser.',
+          'The site uses localStorage with names starting “fitdle:v1:”: language, font and display settings; the setting for killmails without a fit; puzzle progress; guesses not yet delivered to the service; and short-lived caches of public data (targets, zKillboard responses, names, item names and insurance prices). Some of these entries include your character name. They stay on your device; you can remove them by clearing the site data in your browser. Inside a Discord Activity the page also keeps its sign-in token in sessionStorage (entry “fitdle:v1:activity-session”), which is not kept after the Activity is closed.',
         ]],
         ['Server logs', [
-          'The service logs requests for operation and troubleshooting: IP address, host, request method, path without the query string, status and response time, plus errors and basic room connection diagnostics. Paths may contain game run or room identifiers. Query strings, which can carry sign-in codes, are left out, and character names, chat and cookies are not deliberately written to these logs. These logs, IP addresses included, appear only in the runtime output of the service. The maintainer’s online deployment does not retain them: they are not saved for later use.',
+          'The service logs requests for operation and troubleshooting: IP address, host, request method, path without the query string, status and response time, plus errors and basic room connection diagnostics. Paths may contain game run or room identifiers. Query strings, which can carry sign-in codes, are left out, as is the identifier of an Activity sign-in request in the path, and character names, chat, cookies and tokens are not deliberately written to these logs. These logs, IP addresses included, appear only in the runtime output of the service. The maintainer’s online deployment does not retain them: they are not saved for later use.',
         ]],
         ['Third-party services', [
           'Your browser loads some data directly from other services, which therefore receive your IP address, browser details, usually the address of this site, and what is requested:',
@@ -173,20 +174,28 @@ const DOCUMENTS = {
             'the EVE image server: ship and item images, logos and character portraits;',
             'zKillboard: killmails and ship statistics, including a killmail you choose.',
           ],
-          'The server itself also contacts EVE SSO to verify sign-ins, zKillboard to choose targets and GitHub to update ship usage figures.',
+          'The server itself also contacts EVE SSO to verify sign-ins, zKillboard to choose targets and GitHub to update ship usage figures. For sign-ins in a Discord Activity it also contacts Discord (see “Discord Activity”).',
           'Cloudflare carries the traffic of the maintainer’s online deployment and may add its Cloudflare Insights script, which measures page visits and performance. GitHub hosts the static copy and receives the requests made to it. Each of these services processes data under its own privacy policy and may do so in other countries.',
         ]],
         ['Discord Activity', [
-          'FITDLE does not ask for Discord authorisation and does not collect or store your Discord identity, messages, voice or server data. The Activity uses Discord’s embedded app SDK only to connect to the Discord client and to open external links: when you follow such a link there, its address is passed to Discord. The Activity offers no EVE sign-in. Requests made inside the Activity pass through Discord’s proxy. The page address contains Discord launch parameters; the service does not use them beyond recognising Activity mode, and its request logs leave query strings out. Discord handles data under its own privacy policy.',
+          'Discord’s embedded app SDK connects the Activity to the Discord client and opens external links: when you follow such a link there, its address is passed to Discord. Requests made inside the Activity pass through Discord’s proxy. The page address contains Discord launch parameters, including identifiers of the Activity instance and the channel; request logs leave query strings out. Discord handles data under its own privacy policy.',
+          'Without signing in, the Activity does not ask for Discord authorisation and does not collect or store your Discord identity, messages, voice or server data.',
+          'Where the deployment provides it, you can sign in with EVE inside the Activity. Then:',
+          [
+            'the Activity asks Discord for the “identify” permission, and the service uses it once to learn which Discord account is signing in (its ID and display name). The Discord access token is not stored. The display name is shown to you on the confirmation page and is kept only in memory until that sign-in request ends (10 minutes at most);',
+            'the service asks Discord which channel the Activity runs in and who takes part, so that only participants can enter, and so that everyone in the same channel can be put in the same room. It keeps the Discord ID and the channel only as keyed hashes, and the Activity instance identifier, in memory while you are signed in. A room of a channel stores a hash of the channel with its snapshot until the room is removed;',
+            'you sign in with EVE in your own browser, opened from the Activity. The Activity then receives a token. It keeps the token in the session storage of its frame and sends it with its requests; the service keeps only a hash of it in memory. No cookie is set;',
+            'the token ends after 3 minutes without activity, after 12 hours at most, when you sign out, or when the service restarts. Your results are recorded under your character like any other sign-in.',
+          ],
         ]],
         ['Why data is used and whether it is shared', [
           'Data is used to sign you in, run the game and rooms, show your results, tune difficulty and protect the service. It is not sold or used for advertising. Apart from what other players see in rooms and the third-party services described above, it is disclosed only if the law requires it.',
         ]],
         ['Retention', [
           [
-            'Sign-in sessions expire after 7 days; unfinished sign-ins after 10 minutes. Signing out deletes the current session.',
+            'Sign-in sessions expire after 7 days; unfinished sign-ins after 10 minutes. Signing out deletes the current session. A sign-in inside a Discord Activity lasts until 3 minutes without activity, 12 hours at most, signing out or a restart of the service; an unfinished Activity sign-in request expires after 10 minutes.',
             'Random runs you replace before starting are deleted; the stored puzzle of a finished run is removed after about two days, while the run record itself stays.',
-            'Room snapshots are removed after about two hours without changes.',
+            'Room snapshots are removed after about two hours without changes; the room of a Discord channel is removed as soon as its last player leaves.',
             'Per-killmail difficulty counters are removed after 60 days without play by default.',
             'Accounts, run records, Arbitration records, per-ship counters and Daily targets are kept without a fixed end date.',
           ],
@@ -237,12 +246,13 @@ const DOCUMENTS = {
             'fitdle_session：保持登录状态，最长 7 天。数据库只保存它的哈希。',
             'fitdle_sso：把一次登录绑定到发起它的浏览器，最长 10 分钟。',
           ],
+          '在 Discord 活动中登录不设置会话 Cookie，详见“Discord 活动”。',
         ]],
         ['浏览器中的数据', [
-          '本网站使用以“fitdle:v1:”开头的 localStorage 项目：语言、字体和显示设置；是否包含无装配击杀报告的设置；解题进度；尚未送达服务端的猜测；以及公开数据的短期缓存（目标、zKillboard 响应、名称、物品名称和保险价格）。其中部分项目包含你的角色名。这些数据留在你的设备上，清除浏览器中本网站的数据即可删除。',
+          '本网站使用以“fitdle:v1:”开头的 localStorage 项目：语言、字体和显示设置；是否包含无装配击杀报告的设置；解题进度；尚未送达服务端的猜测；以及公开数据的短期缓存（目标、zKillboard 响应、名称、物品名称和保险价格）。其中部分项目包含你的角色名。这些数据留在你的设备上，清除浏览器中本网站的数据即可删除。在 Discord 活动中，页面还会把登录令牌放在 sessionStorage（项目“fitdle:v1:activity-session”）里，关闭活动后不再保留。',
         ]],
         ['服务器日志', [
-          '为运行和排查故障，服务端记录请求日志：IP 地址、主机名、请求方法、不含查询参数的路径、状态码和响应时间，以及错误信息和基本的房间连接诊断。路径中可能包含对局或房间标识。可能带有登录授权码的查询参数不会记录，也不会有意把角色名、聊天内容或 Cookie 写入这些日志。这些日志（包括 IP 地址）只出现在服务的运行时输出中。维护者的在线部署不保留日志，不做持久保存。',
+          '为运行和排查故障，服务端记录请求日志：IP 地址、主机名、请求方法、不含查询参数的路径、状态码和响应时间，以及错误信息和基本的房间连接诊断。路径中可能包含对局或房间标识。可能带有登录授权码的查询参数不会记录，路径中活动登录请求的标识也不会记录，也不会有意把角色名、聊天内容、Cookie 或令牌写入这些日志。这些日志（包括 IP 地址）只出现在服务的运行时输出中。维护者的在线部署不保留日志，不做持久保存。',
         ]],
         ['第三方服务', [
           '浏览器会直接向其他服务加载部分数据，这些服务因此会收到你的 IP 地址、浏览器信息、通常还有本网站地址以及请求的内容：',
@@ -252,20 +262,28 @@ const DOCUMENTS = {
             'EVE 图片服务器：舰船和物品图片、标志和角色头像；',
             'zKillboard：击杀报告和舰船统计，包括你自行选择的击杀报告。',
           ],
-          '服务端自身还会访问 EVE SSO 以验证登录、访问 zKillboard 以选取目标、访问 GitHub 以更新舰船使用数据。',
+          '服务端自身还会访问 EVE SSO 以验证登录、访问 zKillboard 以选取目标、访问 GitHub 以更新舰船使用数据。为 Discord 活动中的登录，服务端还会访问 Discord（见“Discord 活动”）。',
           '维护者在线部署的流量经由 Cloudflare，Cloudflare 可能在页面中加入用于统计访问量和性能的 Cloudflare Insights 脚本。静态版本由 GitHub 托管，对它的请求由 GitHub 接收。上述服务按各自的隐私政策处理数据，处理地点可能位于其他国家或地区。',
         ]],
         ['Discord 活动', [
-          'FITDLE 不请求 Discord 授权，不收集或保存你的 Discord 身份、消息、语音或服务器数据。活动模式只用 Discord 嵌入式应用 SDK 与 Discord 客户端建立连接和打开外部链接：在活动中点击外部链接时，链接地址会交给 Discord。活动中不提供 EVE 登录。活动内发出的请求会经过 Discord 的代理。页面地址带有 Discord 的启动参数，本服务除识别活动模式外不使用它们，请求日志也不记录查询参数。Discord 按其自身的隐私政策处理数据。',
+          'Discord 嵌入式应用 SDK 负责让活动与 Discord 客户端建立连接并打开外部链接：在活动中点击外部链接时，链接地址会交给 Discord。活动内发出的请求会经过 Discord 的代理。页面地址带有 Discord 的启动参数，其中包括活动实例和频道的标识；请求日志不记录查询参数。Discord 按其自身的隐私政策处理数据。',
+          '不登录时，活动不请求 Discord 授权，不收集或保存你的 Discord 身份、消息、语音或服务器数据。',
+          '在提供该功能的部署上，可以在活动里用 EVE 登录。此时：',
+          [
+            '活动会向 Discord 请求“identify”权限，服务端只用它一次，来确认是哪个 Discord 账号在登录（其 ID 和显示名）。Discord 访问令牌不会保存。显示名只在确认页上显示给你，只在内存中保留到该登录请求结束（最长 10 分钟）；',
+            '服务端会向 Discord 查询活动所在的频道和参与者，以便只有参与者能进入，并把同一频道的人放进同一个房间。Discord ID 和频道只以带密钥的哈希形式保存，活动实例标识只在你登录期间保存在内存中。频道房间的快照里保存频道的哈希，直到该房间被移除；',
+            '你在自己的浏览器里完成 EVE 登录，该浏览器由活动打开。之后活动会收到一个令牌，把它放在自己框架的会话存储中并随请求发送；服务端只在内存中保存它的哈希。不设置 Cookie；',
+            '令牌在 3 分钟没有活动、最长 12 小时、你退出登录或服务重启时失效。你的战绩和其他登录方式一样记在你的角色名下。',
+          ],
         ]],
         ['数据用途与共享', [
           '数据用于让你登录、运行游戏和房间、显示战绩、调整难度和保护服务。不出售数据，也不用于广告。除房间内其他玩家可见的内容和上述第三方服务外，仅在法律要求时披露。',
         ]],
         ['保留期限', [
           [
-            '登录会话 7 天后过期，未完成的登录 10 分钟后过期。退出登录会删除当前会话。',
+            '登录会话 7 天后过期，未完成的登录 10 分钟后过期。退出登录会删除当前会话。在 Discord 活动中的登录在 3 分钟没有活动、最长 12 小时、退出登录或服务重启时结束；未完成的活动登录请求 10 分钟后过期。',
             '尚未开始就被替换的随机对局会删除；已结束对局保存的题目内容约两天后移除，对局记录本身保留。',
-            '房间快照在约两小时没有变化后移除。',
+            '房间快照在约两小时没有变化后移除；Discord 频道的房间在最后一名玩家离开时立即移除。',
             '按击杀报告统计的难度计数默认在 60 天无人游玩后移除。',
             '账号、对局记录、仲裁记录、按舰船统计的计数和每日目标没有固定的删除期限。',
           ],

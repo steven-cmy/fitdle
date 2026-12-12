@@ -22,9 +22,12 @@ import { buildRevealPlan } from '../../js/reveal.js';
 import {
   auditKillmail, boardView, buildPuzzle, guessFeedback, markShown, releasedClues, TIMED_RELEASE_MS, timedExhaustedAt,
 } from './puzzle.mjs';
-import { config } from './config.mjs';
+import { activityLoginEnabled, config } from './config.mjs';
+import {
+  activityInstance, activitySession, bearerToken, channelKeyOf, discordKeyOf, touchSession,
+} from './activity-login.mjs';
 import { getSessionUser } from './auth.mjs';
-import { now, statement } from './db.mjs';
+import { getUser, now, statement } from './db.mjs';
 import { withinLimit } from './limits.mjs';
 import { getRandomTarget, TargetUnavailable } from './targets.mjs';
 import { recordPlays, recordArbitrationRound, recordRoomMatch } from './stats.mjs';
@@ -32,6 +35,8 @@ import { recordPlays, recordArbitrationRound, recordRoomMatch } from './stats.mj
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RULES = new Set(['standard', 'audit', 'timed', 'arbitration']);
 const ROOMS = new Map();
+/** Rooms of Discord Activity channels: keyed hash of the channel -> room code. */
+const CHANNEL_ROOMS = new Map();
 const scrypt = promisify(crypto.scrypt);
 
 /** Close code for a socket taken over by a newer connection of that player. */
@@ -297,6 +302,7 @@ export function evictExpiredRooms(at = now()) {
     clearTimeout(pendingPersists.get(room));
     pendingPersists.delete(room);
     ROOMS.delete(code);
+    if (room.channelKey && CHANNEL_ROOMS.get(room.channelKey) === code) CHANNEL_ROOMS.delete(room.channelKey);
     evicted += 1;
   }
   return evicted;
@@ -311,6 +317,8 @@ function writeRoom(room) {
     players: base.players.map((entry) => ({ ...entry, nameKey: room.players.get(entry.id)?.nameKey || null })),
     passwordHash: room.passwordHash,
     bigRound: room.bigRound,
+    // Keyed hash only; the channel itself is never kept.
+    channelKey: room.channelKey || '',
   };
   statement(`INSERT INTO rooms(code, state_json, updated_at, expires_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(code) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at, expires_at = excluded.expires_at`)
@@ -371,9 +379,11 @@ export function restoreRooms({ log } = {}) {
       bigRound: null,
       createdAt: Number(state.createdAt) || at,
       expiresAt: row.expires_at,
+      ...(/^[0-9a-f]{64}$/.test(String(state.channelKey || '')) ? { channelKey: String(state.channelKey) } : {}),
     };
     ensureOwner(room);
     ROOMS.set(room.code, room);
+    if (room.channelKey && !CHANNEL_ROOMS.has(room.channelKey)) CHANNEL_ROOMS.set(room.channelKey, room.code);
     for (const player of players.values()) startGrace(room, player);
     persist(room);
     restored += 1;
@@ -1546,6 +1556,17 @@ function ensureOwner(room) {
   if (next) room.ownerId = next.id;
 }
 
+function deleteEmptyChannelRoom(room) {
+  if (room.players.size > 0 || ROOMS.get(room.code) !== room) return;
+  clearTimeout(room.match?.startTimer);
+  clearTimeout(room.match?.roundTimer);
+  clearTimeout(pendingPersists.get(room));
+  pendingPersists.delete(room);
+  ROOMS.delete(room.code);
+  if (CHANNEL_ROOMS.get(room.channelKey) === room.code) CHANNEL_ROOMS.delete(room.channelKey);
+  statement('DELETE FROM rooms WHERE code = ?').run(room.code);
+}
+
 function removePlayer(room, player, reason = 'leave') {
   if (!player || player.removed) return;
   player.removed = true;
@@ -1560,6 +1581,8 @@ function removePlayer(room, player, reason = 'leave') {
     try { ws.close(1008, reason); } catch { /* already closed */ }
   }
   ensureOwner(room);
+  // The room of a channel goes with its last player, after this call has settled the match.
+  if (room.channelKey && room.players.size === 0) setImmediate(() => deleteEmptyChannelRoom(room));
   if (room.match?.rule === 'endless') {
     const match = room.match;
     if (reason !== 'kicked') forfeitRound(room, player);
@@ -1677,6 +1700,9 @@ function resumeEndless(room, player) {
   }
 }
 
+/** An Activity socket must send its token this soon after it opens. */
+const ACTIVITY_AUTH_WAIT_MS = 5000;
+
 function requireUser(request, reply) {
   const user = getSessionUser(request);
   if (!user) {
@@ -1713,6 +1739,14 @@ export function registerRoomRoutes(app) {
       reply.code(429).send({ error: 'rate-limited' });
       return;
     }
+    const passwordHash = request.body?.password ? await hashPassword(String(request.body.password).slice(0, 128)) : '';
+    // The session may have ended while the password was hashed.
+    if (!requireUser(request, reply)) return;
+    return createRoomFor(user, { passwordHash });
+  });
+
+  /** A new room owned by `user`; the response is the same for every way in. */
+  function createRoomFor(user, { passwordHash = '', channelKey = '' } = {}) {
     let code = randomCode();
     while (ROOMS.has(code)) code = randomCode();
     const id = crypto.randomUUID();
@@ -1729,9 +1763,6 @@ export function registerRoomRoutes(app) {
       chatCount: 0,
       ws: null,
     };
-    const passwordHash = request.body?.password ? await hashPassword(String(request.body.password).slice(0, 128)) : '';
-    // The session may have ended while the password was hashed.
-    if (!requireUser(request, reply)) return;
     const room = {
       code,
       passwordHash,
@@ -1748,8 +1779,10 @@ export function registerRoomRoutes(app) {
       bigRound: null,
       createdAt: now(),
       expiresAt: now() + config.roomTtlMs,
+      ...(channelKey ? { channelKey } : {}),
     };
     ROOMS.set(code, room);
+    if (channelKey) CHANNEL_ROOMS.set(channelKey, code);
     assignPlayerColor(room, player);
     startGrace(room, player);
     persist(room);
@@ -1759,7 +1792,7 @@ export function registerRoomRoutes(app) {
       room: roomState(room),
       wsPath: `/api/v1/rooms/${code}/ws?player=${id}`,
     };
-  });
+  }
 
   app.post('/api/v1/rooms/:code/join', async (request, reply) => {
     const user = requireUser(request, reply);
@@ -1798,18 +1831,26 @@ export function registerRoomRoutes(app) {
         return;
       }
     }
-    const existing = seated();
+    const joined = seatInRoom(room, user);
+    if (joined.error) {
+      reply.code(joined.status).send({ error: joined.error });
+      return;
+    }
+    return joined.body;
+  });
+
+  /** Seats `user` in `room` (their own seat again, or a new one) or says why not. */
+  function seatInRoom(room, user) {
+    const code = room.code;
+    const existing = [...room.players.values()].find((p) => p.nameKey === user.name_key);
     if (existing) {
       existing.name = user.display_name;
       existing.characterId = user.character_id == null ? existing.characterId : Number(user.character_id);
       assignPlayerColor(room, existing);
       if (!existing.connected && !existing.reconnectTimer) startGrace(room, existing);
-      return { code, playerId: existing.id, room: roomState(room), wsPath: `/api/v1/rooms/${code}/ws?player=${existing.id}` };
+      return { body: { code, playerId: existing.id, room: roomState(room), wsPath: `/api/v1/rooms/${code}/ws?player=${existing.id}` } };
     }
-    if (room.players.size >= config.roomMaxPlayers) {
-      reply.code(409).send({ error: 'room-full' });
-      return;
-    }
+    if (room.players.size >= config.roomMaxPlayers) return { status: 409, error: 'room-full' };
     const id = crypto.randomUUID();
     const player = {
       id,
@@ -1829,8 +1870,59 @@ export function registerRoomRoutes(app) {
     ensureOwner(room);
     startGrace(room, player);
     changed(room);
-    return { code, playerId: id, room: roomState(room), wsPath: `/api/v1/rooms/${code}/ws?player=${id}` };
-  });
+    return { body: { code, playerId: id, room: roomState(room), wsPath: `/api/v1/rooms/${code}/ws?player=${id}` } };
+  }
+
+  // The button of an Activity: everybody in the same Discord channel plays in one room.
+  if (activityLoginEnabled()) {
+    app.post('/api/v1/activity/room', async (request, reply) => {
+      const token = bearerToken(request);
+      // Only an Activity token opens this door; a cookie request finds nothing.
+      if (!token) {
+        reply.code(404).send({ error: 'not-found' });
+        return;
+      }
+      const session = activitySession(token);
+      const user = session ? getUser(session.nameKey) : null;
+      if (!user) {
+        reply.code(401).send({ error: 'login-required' });
+        return;
+      }
+      if (!withinLimit(`channel-room:${user.name_key}`, 20, 60 * 1000)) {
+        reply.code(429).send({ error: 'rate-limited' });
+        return;
+      }
+      let instance;
+      try {
+        instance = await activityInstance(session.instanceId);
+      } catch {
+        reply.code(502).send({ error: 'discord-unavailable' });
+        return;
+      }
+      // Discord, not the page, says who is in the channel.
+      if (!instance || !instance.users.some((id) => discordKeyOf(id) === session.discordKey)) {
+        reply.code(403).send({ error: 'not-in-instance' });
+        return;
+      }
+      // The session may have ended during the request to Discord.
+      if (!activitySession(token, { touch: false })) {
+        reply.code(401).send({ error: 'login-required' });
+        return;
+      }
+      const channelKey = channelKeyOf(instance.channelId);
+      const room = ROOMS.get(CHANNEL_ROOMS.get(channelKey) || '');
+      if (room) {
+        const joined = seatInRoom(room, user);
+        if (joined.error) {
+          reply.code(joined.status).send({ error: joined.error });
+          return;
+        }
+        room.expiresAt = now() + config.roomTtlMs;
+        return joined.body;
+      }
+      return createRoomFor(user, { channelKey });
+    });
+  }
 
   app.get('/api/v1/rooms/:code', async (request, reply) => {
     const user = requireUser(request, reply);
@@ -1845,7 +1937,6 @@ export function registerRoomRoutes(app) {
   });
 
   app.get('/api/v1/rooms/:code/ws', { websocket: true }, (socket, request) => {
-    const user = getSessionUser(request);
     const code = String(request.params.code || '').toUpperCase();
     const playerId = String(request.query?.player || '');
     // A page of another release must reload before it can play a round.
@@ -1854,6 +1945,44 @@ export function registerRoomRoutes(app) {
       socket.close(1008, 'client-outdated');
       return;
     }
+    const user = getSessionUser(request);
+    if (user) {
+      attachSocket(app, socket, code, playerId, user, '');
+      return;
+    }
+    if (!activityLoginEnabled()) {
+      socket.close(1008, 'unauthorized');
+      return;
+    }
+    // An Activity has no cookie: its first message carries the token (never the address).
+    const timer = setTimeout(() => socket.close(1008, 'unauthorized'), ACTIVITY_AUTH_WAIT_MS);
+    socket.once('close', () => clearTimeout(timer));
+    socket.once('message', (raw) => {
+      clearTimeout(timer);
+      let token = '';
+      try {
+        const message = JSON.parse(String(raw));
+        if (message?.t === 'auth') token = String(message.token || '');
+      } catch {
+        // Not a sign-in message.
+      }
+      const session = activitySession(token);
+      const activityUser = session ? getUser(session.nameKey) : null;
+      if (!activityUser) {
+        socket.close(1008, 'unauthorized');
+        return;
+      }
+      attachSocket(app, socket, code, playerId, activityUser, session.hash);
+    });
+  });
+}
+
+/**
+ * Seats a signed-in player's socket. `sessionHash` names the Activity session whose
+ * idle clock an open connection keeps fresh; it is empty for cookie sign-ins.
+ */
+function attachSocket(app, socket, code, playerId, user, sessionHash) {
+  {
     const room = ROOMS.get(code);
     const player = room?.players.get(playerId);
     if (!user || !room || !player || player.nameKey !== user.name_key) {
@@ -1865,7 +1994,10 @@ export function registerRoomRoutes(app) {
     if (previous && previous !== socket && previous.readyState <= 1) previous.close(CLOSE_REPLACED, 'replaced');
     const openedAt = now();
     let lastMessageAt = openedAt;
-    socket.on('pong', () => { socket.missedPongs = 0; });
+    socket.on('pong', () => {
+      socket.missedPongs = 0;
+      if (sessionHash) touchSession(sessionHash);
+    });
     player.connected = true;
     player.removed = false;
     clearTimeout(player.reconnectTimer);
@@ -1884,6 +2016,7 @@ export function registerRoomRoutes(app) {
     if (!checkArbitrationProgress(room)) changed(room);
     socket.on('message', (raw) => {
       socket.missedPongs = 0;
+      if (sessionHash) touchSession(sessionHash);
       lastMessageAt = now();
       if (player.removed || player.ws !== socket || !messageAllowed(player)) return;
       try {
@@ -1907,7 +2040,7 @@ export function registerRoomRoutes(app) {
       player.ws = null;
       scheduleDisconnect(room, player);
     });
-  });
+  }
 }
 
-export { ROOMS };
+export { CHANNEL_ROOMS, ROOMS };

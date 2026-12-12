@@ -70,7 +70,7 @@ Health check: `GET /api/v1/health`. If you only see trainee mode, check `/api/v1
 
 ### Discord Activity
 
-A deployment can also be started as a Discord Activity: the host launches it in a voice channel, plays trainee mode, and shares the screen with everyone else. There is no EVE sign-in there. Enable Activities for your application in the [Discord Developer Portal](https://discord.com/developers/applications) and add these URL mappings, with `/` last:
+A deployment can also be started as a Discord Activity: the host launches it in a voice channel and plays trainee mode while everyone else watches the shared screen. With Activity sign-in switched on (below), each player can sign in with EVE inside it, play the Daily and share one room per voice channel. Enable Activities for your application in the [Discord Developer Portal](https://discord.com/developers/applications) and add these URL mappings, with `/` last:
 
 | Prefix | Target |
 | --- | --- |
@@ -82,6 +82,10 @@ A deployment can also be started as a Discord Activity: the host launches it in 
 | `/` | `your-domain` |
 
 The reverse proxy must pass the `Content-Security-Policy` header of the service through and must not add `X-Frame-Options`.
+
+#### Sign-in in the Activity
+
+Off by default. Set `ACTIVITY_LOGIN=1` together with `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` (and the usual EVE SSO settings). In the Developer Portal, OAuth2 → Redirects needs `https://127.0.0.1`. A player presses the sign-in button in the Activity, allows Discord's `identify` permission, and finishes the EVE sign-in in their own browser (Discord asks before it opens the page); the Activity then signs in by itself. No cookie is used. The sign-in lasts until the Activity has been quiet for 3 minutes or is closed. Players in the same voice channel can enter one shared room from the lobby. Set a fixed `SESSION_SECRET`, otherwise the keys that tell channels apart change on every restart.
 
 ## Development
 

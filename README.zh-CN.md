@@ -70,7 +70,7 @@ location / {
 
 ### Discord 活动
 
-部署好的站点也可以作为 Discord 活动启动：主持人在语音频道启动活动，玩见习模式，其他人通过屏幕共享观看。活动里没有 EVE 登录。在 [Discord 开发者后台](https://discord.com/developers/applications) 为应用开启 Activities，并添加下面的 URL 映射，`/` 放在最后：
+部署好的站点也可以作为 Discord 活动启动：主持人在语音频道启动活动，玩见习模式，其他人通过屏幕共享观看。打开下面的活动登录后，每位玩家都可以在活动里用 EVE 登录、玩每日题目，并按语音频道进入同一个房间。在 [Discord 开发者后台](https://discord.com/developers/applications) 为应用开启 Activities，并添加下面的 URL 映射，`/` 放在最后：
 
 | Prefix | Target |
 | --- | --- |
@@ -82,6 +82,10 @@ location / {
 | `/` | `你的域名` |
 
 反代需要原样传递服务返回的 `Content-Security-Policy` 头，并且不要自己添加 `X-Frame-Options`。
+
+#### 活动里的登录
+
+默认关闭。设置 `ACTIVITY_LOGIN=1`，同时设置 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_BOT_TOKEN`（以及通常的 EVE SSO 配置）。在开发者后台的 OAuth2 → Redirects 中添加 `https://127.0.0.1`。玩家在活动里点登录，允许 Discord 的 `identify` 权限，再在自己的浏览器里完成 EVE 登录（Discord 会先询问再打开页面），之后活动会自动登录。不使用 Cookie；活动安静 3 分钟或关闭后登录失效。同一语音频道的玩家可以在大厅进入同一个频道房间。请设置固定的 `SESSION_SECRET`，否则用来区分频道的密钥每次重启都会变。
 
 ## 开发
 

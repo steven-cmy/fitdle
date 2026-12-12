@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { loadBuildEnv } from './build-env.mjs';
+import { renderActivityLoginPage } from './activity-login-page.mjs';
 import { LEGAL_PAGES, renderLegalPage } from './legal-pages.mjs';
 import { precompress } from './precompress.mjs';
 import { versionAssets } from './version-assets.mjs';
@@ -96,6 +97,8 @@ for (const page of LEGAL_PAGES) {
   const html = renderLegalPage(page, { siteUrl: SITE_URL, issuesUrl: `${repoUrl}/issues` });
   await fsp.writeFile(path.join(DIST, `${page}.html`), html);
 }
+
+await fsp.writeFile(path.join(DIST, 'activity-login.html'), renderActivityLoginPage());
 
 const shareImage = (key, locale) => `${SITE_URL}/assets/share/og-${key}-${locale}.png?v=5`;
 const OG_LOCALES = {
