@@ -69,8 +69,13 @@ async function handshake(timeoutMs = 20000) {
   const started = performance.now();
   let error = '';
   try {
-    const { DiscordSDK } = await import('/vendor/discord-sdk/embedded-app-sdk.js');
-    sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+    if (globalThis.fitdleActivitySdk) {
+      // Opened from the app: it already shook hands, a second handshake would not be answered.
+      sdk = globalThis.fitdleActivitySdk;
+    } else {
+      const { DiscordSDK } = await import('/vendor/discord-sdk/embedded-app-sdk.js');
+      sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+    }
     await Promise.race([sdk.ready(), new Promise((_, reject) => setTimeout(() => reject(new Error(`ready timeout ${timeoutMs / 1000}s`)), timeoutMs))]);
   } catch (e) { error = String(e?.message || e); }
   return { ready: !error, error, waitMs: Math.round(performance.now() - started) };

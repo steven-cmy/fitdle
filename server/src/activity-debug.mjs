@@ -39,19 +39,14 @@ async function discordUser(code) {
   return { id: String(user.id), name: String(user.global_name || user.username || '') };
 }
 
-export function registerActivityDebug(app) {
-  if (!['1', 'true', 'yes', 'on'].includes(String(process.env.ACTIVITY_DEBUG || '').toLowerCase())) return;
+export const activityDebugEnabled = () => ['1', 'true', 'yes', 'on'].includes(String(process.env.ACTIVITY_DEBUG || '').toLowerCase());
 
-  // The page is entered by its own path. Only inside an Activity (Discord adds frame_id)
-  // the home address leads there; the normal site is never replaced.
+export function registerActivityDebug(app) {
+  if (!activityDebugEnabled()) return;
+
+  // The page has its own path; the app shows a button that opens it inside the Activity.
   const page = fs.readFileSync(new URL('index.html', PAGE_DIR), 'utf8');
   const script = fs.readFileSync(new URL('page.js', PAGE_DIR), 'utf8');
-  app.addHook('onRequest', async (request, reply) => {
-    const [path, query = ''] = request.url.split('?');
-    if (path === '/' && new URLSearchParams(query).has('frame_id') && !new URLSearchParams(query).has('app')) {
-      reply.code(302).header('location', `/activity-debug?${query}`).send();
-    }
-  });
   app.get('/activity-debug', async (request, reply) => reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(page));
   app.get('/activity-debug.js', async (request, reply) => reply.type('text/javascript; charset=utf-8').header('cache-control', 'no-store').send(script));
 

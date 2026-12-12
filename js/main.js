@@ -1,4 +1,4 @@
-import { activityHomeHref, addMiniScreen, isActivity, startActivity } from './activity.js';
+import { activityHomeHref, addMiniScreen, isActivity, mountActivityDebug, startActivity } from './activity.js';
 import { watchTypeImages } from './type-images.js';
 import {
   ATTEMPT_LIMIT,
@@ -5449,6 +5449,7 @@ async function resolveSession() {
   const meta = await metaRequest;
   if (meta?.gameDay) {
     state.meta = meta;
+    if (ACTIVITY && meta.features?.activityDebug) mountActivityDebug().catch((error) => debugLog('activity debug', error));
     state.today = meta.gameDay;
     if (Number.isInteger(meta.gameDayStartMinutes)) state.gameDayStartMinutes = meta.gameDayStartMinutes;
   }
