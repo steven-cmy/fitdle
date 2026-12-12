@@ -87,8 +87,10 @@ test('a report is replaced by the same run id, so every step can upload again', 
   await post(`${B}/report`, { runId: 'r1', label: 'a', results: { step: 1 } });
   await post(`${B}/report`, { runId: 'r1', label: 'a', results: { step: 2 } });
   await post(`${B}/report`, { runId: 'r2', label: 'b', results: { role: 'second' } });
+  await post(`${B}/report`, { runId: 'r3', label: 'c', results: { leak: '123456789012345678' } });
   const list = await realFetch(`${base}${B}/reports`).then((r) => r.json());
-  assert.deepEqual(list.map((x) => x.results.step ?? x.results.role), [2, 'second']);
+  assert.deepEqual(list.slice(0, 2).map((x) => x.results.step ?? x.results.role), [2, 'second']);
+  assert.equal(list[2].results.leak, '[id]', 'long numbers never stay in a report');
 });
 
 test('off by default: no route exists', async () => {
