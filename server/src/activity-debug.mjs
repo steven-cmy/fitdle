@@ -178,8 +178,10 @@ export function registerActivityDebug(app) {
 
   // The result table of one client, kept in memory and in the log (no identifiers inside).
   app.post(`${BASE}/report`, async (request) => {
-    const report = { at: new Date().toISOString(), label: String(request.body?.label || '').slice(0, 80), results: request.body?.results ?? null };
-    reports.push(report);
+    const runId = String(request.body?.runId || '').slice(0, 80);
+    const report = { runId, at: new Date().toISOString(), label: String(request.body?.label || '').slice(0, 80), results: request.body?.results ?? null };
+    const at = runId ? reports.findIndex((entry) => entry.runId === runId) : -1;
+    if (at >= 0) reports[at] = report; else reports.push(report);
     if (reports.length > 50) reports.shift();
     app.log.info({ report }, 'activity-debug report');
     return { ok: true, count: reports.length };
