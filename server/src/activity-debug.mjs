@@ -123,21 +123,19 @@ export function registerActivityDebug(app) {
     for (const [id, link] of links) if (link.expiresAt <= Date.now()) links.delete(id);
     return { linkId, pollSecret, loginUrl: `${config.publicOrigin}${BASE}/ext?link=${linkId}` };
   });
+  // A plain page and a GET: a browser form would post a media type the server has no parser for.
   app.get(`${BASE}/ext`, async (request, reply) => {
     const link = links.get(String(request.query?.link || ''));
     reply.type('text/html; charset=utf-8');
     if (!link) return '<!doctype html><meta charset="utf-8"><title>FITDLE debug</title><p>Link expired.';
-    return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FITDLE debug</title>
-<body style="font:18px sans-serif;margin:2em"><p>FITDLE Discord test: wait about 30 seconds, then press the button and go back to Discord.</p>
-<form method="post" action="${BASE}/ext?link=${encodeURIComponent(request.query.link)}"><button style="font-size:22px;padding:.5em 1em">Finish</button></form>`;
-  });
-  app.post(`${BASE}/ext`, async (request, reply) => {
-    const link = links.get(String(request.query?.link || ''));
-    reply.type('text/html; charset=utf-8');
-    if (!link) return '<!doctype html><meta charset="utf-8"><p>Link expired.';
-    link.done = true;
-    link.doneAt = Date.now();
-    return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:18px sans-serif;margin:2em"><p>Done. Go back to Discord.</p>';
+    const head = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FITDLE debug</title><body style="font:18px sans-serif;margin:2em">';
+    if (request.query?.finish) {
+      link.done = true;
+      link.doneAt ||= Date.now();
+      return `${head}<p>Done. Go back to Discord.</p>`;
+    }
+    return `${head}<p>FITDLE Discord test: wait about 30 seconds, then press the button and go back to Discord.</p>
+<form method="get" action="${BASE}/ext"><input type="hidden" name="link" value="${encodeURIComponent(request.query.link)}"><input type="hidden" name="finish" value="1"><button style="font-size:22px;padding:.5em 1em">Finish</button></form>`;
   });
   app.get(`${BASE}/link/:id`, async (request, reply) => {
     const link = links.get(String(request.params.id));
