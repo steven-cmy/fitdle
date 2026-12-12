@@ -5,21 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FITDLE activity debug</title>
 <style>
-  body { margin: 0; padding: 12px; background: #0b0f14; color: #cfd8e3; font: 15px/1.5 system-ui, sans-serif; }
-  h1 { font-size: 16px; margin: 0 0 8px; }
-  button { font: inherit; padding: 8px 14px; margin: 4px 6px 4px 0; background: #1d3b57; color: #e6f1fb; border: 1px solid #3a6c99; cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
-  #prompt { border: 1px solid #3a6c99; padding: 10px; margin: 10px 0; font-size: 16px; }
-  #env, #log { background: #05080b; border: 1px solid #1c2733; padding: 6px; white-space: pre-wrap; word-break: break-all; font: 12px/1.4 ui-monospace, monospace; color: #8fa1b3; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
-  td, th { border: 1px solid #243040; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 13px; }
-  .ok { color: #6fcf97; } .bad { color: #eb5757; } .dim { color: #7a8794; }
-  details { margin-top: 10px; } textarea { width: 100%; box-sizing: border-box; height: 120px; background: #05080b; color: #cfd8e3; font: 11px ui-monospace, monospace; }
+  #dbg-root { padding: 12px; background: #0b0f14; color: #cfd8e3; font: 15px/1.5 system-ui, sans-serif; min-height: 100%; }
+  #dbg-root h1 { font-size: 16px; margin: 0 0 8px; }
+  #dbg-root button { font: inherit; padding: 8px 14px; margin: 4px 6px 4px 0; background: #1d3b57; color: #e6f1fb; border: 1px solid #3a6c99; cursor: pointer; }
+  #dbg-root button:disabled { opacity: .4; cursor: default; }
+  #dbg-root #prompt { border: 1px solid #3a6c99; padding: 10px; margin: 10px 0; font-size: 16px; }
+  #dbg-root #env, #dbg-root #log { background: #05080b; border: 1px solid #1c2733; padding: 6px; white-space: pre-wrap; word-break: break-all; font: 12px/1.4 ui-monospace, monospace; color: #8fa1b3; }
+  #dbg-root table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  #dbg-root td, #dbg-root th { border: 1px solid #243040; padding: 4px 6px; text-align: left; vertical-align: top; font-size: 13px; }
+  #dbg-root .ok { color: #6fcf97; } #dbg-root .bad { color: #eb5757; } #dbg-root .dim { color: #7a8794; }
+  #dbg-root details { margin-top: 10px; } #dbg-root textarea { width: 100%; box-sizing: border-box; height: 120px; background: #05080b; color: #cfd8e3; font: 11px ui-monospace, monospace; }
 </style>
 </head>
 <body>
+<div id="dbg-root">
 <h1>FITDLE Discord 活动验证（引导式）</h1>
 <div id="prompt"></div>
+<div id="first" style="margin:8px 0"></div>
 <div id="results"></div>
 <div class="dim">结果会自动上传，但保险起见，完成后请把下面这段文字复制贴给我：</div>
 <textarea id="copytext" readonly style="height:90px"></textarea><button id="copy">复制</button> <span id="copied" class="dim"></span>
@@ -30,6 +32,7 @@
   <textarea id="raw" readonly></textarea>
   <pre id="log"></pre>
 </details>
+</div>
 <script type="module" src="/activity-debug.js"></script>
 </body>
 </html>

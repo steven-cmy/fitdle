@@ -108,12 +108,15 @@ export function addMiniScreen(doc, readClock = () => '', every = setInterval) {
   return screen;
 }
 
+let activeSdk = null;
+
 /** Start the handshake with the Discord client and hand it every external link. */
 function connectDiscord(DiscordSDK) {
   const clientId = activityClientId(location.hostname);
   if (!clientId) return;
   // The SDK would otherwise forward every console message to the Discord client.
   const sdk = new DiscordSDK(clientId, { disableConsoleLogOverride: true });
+  activeSdk = sdk;
   openExternalLinks(document, location.origin, (url) => {
     // The address is not logged: it may name the answer.
     sdk.commands.openExternalLink({ url }).catch(() => console.warn('Discord did not open the link'));
@@ -142,4 +145,11 @@ export async function startActivity(manifest, { load = loadSdk } = {}) {
   // Images are set through src attributes, which are rewritten only on request.
   patchUrlMappings(activityUrlMappings(manifest), { patchSrcAttributes: true });
   connectDiscord(DiscordSDK);
+}
+
+/** The deployer's verification button (ACTIVITY_DEBUG=1 on the service), loaded only on request. */
+export async function mountActivityDebug() {
+  if (!activeSdk) return;
+  const { mountDebugButton } = await import(new URL(`./activity-debug-button.js${VERSION}`, import.meta.url).href);
+  mountDebugButton(activeSdk);
 }

@@ -856,14 +856,18 @@ the service has no Discord code (no OAuth, no token exchange, cookies untouched)
   inline script imports `js/activity.js` (`startActivityLinks`: SDK handshake and
   the same listener, no URL mappings). The build versions that import.
 
-- `ACTIVITY_DEBUG=1` (default off) enables `server/src/activity-debug.mjs`: inside an
-  Activity the home address redirects to `/activity-debug`, a probe page for the
-  open questions of the planned Activity login (authorize, external link,
-  Authorization header through the proxy, WebSocket, instance lookup with the bot
-  token, sessionStorage). It uses `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and
-  `DISCORD_BOT_TOKEN` from the environment, touches no database, session or room,
-  and never returns or logs tokens or full IDs. Off, its routes are 404. Steps and
-  pass criteria: `docs/activity-debug-test.md`.
+- `ACTIVITY_DEBUG=1` (default off) enables `server/src/activity-debug.mjs`: `/api/v1/meta`
+  then carries `features.activityDebug` and, inside an Activity, `js/activity-debug-button.js`
+  (loaded on request by `mountActivityDebug`) shows a small button that opens
+  `/activity-debug` above the game. The page is a probe for the open questions of the
+  planned Activity login (authorize, external link, Authorization header through the
+  proxy, WebSocket, instance lookup with the bot token, sessionStorage, handshake after
+  a reload) and reuses the app's SDK object, because Discord answers one handshake per
+  frame (a second one after a reload is never answered: observed on desktop). It uses
+  `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` from the
+  environment, touches no database, session or room, and never returns, logs or stores
+  tokens or full IDs (reports are scrubbed). Off, its routes are 404 and no button
+  exists. Steps and pass criteria: `docs/activity-debug-test.md`.
 - A window shrunk to Discord's preview shows `.activity-mini`: the boot mark,
   logos and bar without text (`addMiniScreen`, size query in
   `styles/photon.css`). CSS alone shows and hides it; nothing pauses or
