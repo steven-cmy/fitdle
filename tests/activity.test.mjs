@@ -318,7 +318,9 @@ test('the small-window screen has no text and exists in Activity mode only', () 
 test('the SDK is shipped and loaded in Activity mode only', () => {
   const main = read('js/main.js');
   assert.match(main, /if \(ACTIVITY\) await startActivity\(manifest\)/);
-  assert.match(main, /return !ACTIVITY && Boolean\(state\.meta\?\.features\?\.sso\)/);
+  // An Activity signs in only where the service switched it on; the website as before.
+  assert.match(main, /if \(ACTIVITY\) return Boolean\(state\.meta\?\.features\?\.activityLogin\)/);
+  assert.match(main, /return Boolean\(state\.meta\?\.features\?\.sso\)/);
   for (const file of fs.readdirSync(path.join(ROOT, 'js')).filter((name) => name.endsWith('.js'))) {
     assert.doesNotMatch(read(`js/${file}`), /(from|import)\s*['"][^'"]*discord-sdk/, file);
   }

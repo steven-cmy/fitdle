@@ -209,6 +209,8 @@ export async function buildApp({ logStream = null } = {}) {
     });
     // The addresses without .html, as GitHub Pages serves them too.
     for (const page of LEGAL_PAGES) app.get(`/${page}`, (request, reply) => reply.sendFile(`${page}.html`));
+    // Where the browser finishes the EVE sign-in of an Activity.
+    if (activityLoginEnabled()) app.get('/activity-login', (request, reply) => reply.sendFile('activity-login.html'));
   } else {
     app.log.warn(`static directory not found: ${config.staticDir}`);
   }

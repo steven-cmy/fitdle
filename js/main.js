@@ -1,4 +1,7 @@
-import { activityHomeHref, addMiniScreen, isActivity, mountActivityDebug, startActivity } from './activity.js';
+import {
+  activityHomeHref, addMiniScreen, clearActivityToken, isActivity, mountActivityDebug, readActivityToken, startActivity,
+  startActivityPing, storeActivityToken,
+} from './activity.js';
 import { watchTypeImages } from './type-images.js';
 import {
   ATTEMPT_LIMIT,
@@ -2545,9 +2548,13 @@ function renderShell() {
 // Chrome, hero, board, dossier
 // ---------------------------------------------------------------------------
 
-/** Signing in needs a service that answered and has EVE SSO set up; an Activity has none. */
+/**
+ * Signing in needs a service that answered and has EVE SSO set up. An Activity
+ * signs in through its own flow, which the service must have switched on.
+ */
 function ssoAvailable() {
-  return !ACTIVITY && Boolean(state.meta?.features?.sso);
+  if (ACTIVITY) return Boolean(state.meta?.features?.activityLogin);
+  return Boolean(state.meta?.features?.sso);
 }
 
 /** Daily and multiplayer lead online; a signed-in trainee may go back through them. */
@@ -2570,11 +2577,13 @@ function eveSsoButton(size = 'small') {
   const source = size === 'large'
     ? state.manifest?.images?.eveSsoLoginLarge
     : state.manifest?.images?.eveSsoLoginSmall;
-  const href = esc(api.loginUrl());
+  // An Activity cannot leave its frame: the button starts its own sign-in dialog.
+  const href = ACTIVITY ? '#' : esc(api.loginUrl());
+  const action = ACTIVITY ? ' data-action="activity-login"' : '';
   if (!source) {
-    return `<a class="eve-sso-button is-text ${size}" href="${href}">${esc(label)}</a>`;
+    return `<a class="eve-sso-button is-text ${size}" href="${href}"${action}>${esc(label)}</a>`;
   }
-  return `<a class="eve-sso-button ${size}" href="${href}" aria-label="${esc(label)}">
+  return `<a class="eve-sso-button ${size}" href="${href}"${action} aria-label="${esc(label)}">
     <img src="${esc(source)}" alt="${esc(label)}" draggable="false" onerror="this.closest('.eve-sso-button').classList.add('is-error')">
     <span class="eve-sso-fallback">${esc(label)}</span>
   </a>`;
@@ -5058,8 +5067,16 @@ document.addEventListener('click', (event) => {
     }
     if (action === 'start-timed') { startTimedRun(); return; }
     if (action === 'login') { location.assign(api.loginUrl()); return; }
+    if (action === 'activity-login') {
+      event.preventDefault();
+      void startActivityLogin();
+      return;
+    }
     if (action === 'logout') {
-      api.logout().finally(() => location.assign(activityHomeHref(location.href, location.pathname)));
+      api.logout().finally(() => {
+        if (ACTIVITY) clearActivityToken();
+        location.assign(activityHomeHref(location.href, location.pathname));
+      });
       return;
     }
     if (action === 'set-gameplay') { setGameplay(actionEl.dataset.gameplay); return; }
@@ -6274,6 +6291,7 @@ function openRooms() {
     state.roomEntry = roomEntrySnapshot();
   }
   const surface = new RoomSurface({
+    channelRoom: ACTIVITY && api.hasToken(),
     api,
     t,
     refs: state.refs,
@@ -6390,10 +6408,47 @@ function showAuthGate({ expired = false } = {}) {
   });
 }
 
+/**
+ * The sign-in dialog of an Activity (see js/activity-login.js). The token it
+ * returns replaces the cookie: it is kept for this launch of the Activity and the
+ * page is loaded again as a signed-in page.
+ */
+async function startActivityLogin() {
+  document.getElementById('auth-gate')?.remove();
+  try {
+    const { showActivitySignIn } = await import('./activity-login.js');
+    showActivitySignIn({
+      api,
+      t,
+      esc,
+      onSignedIn: (token) => {
+        storeActivityToken(token);
+        api.setToken(token);
+        location.reload();
+      },
+    });
+  } catch (error) {
+    debugLog('activity login', error);
+    showToast(t('activity.unavailable'), '', 'error', 6000);
+  }
+}
+
+/** A token of this launch of the Activity survives a reload; keep it alive with a ping. */
+function restoreActivitySession() {
+  const token = readActivityToken();
+  if (!token) return;
+  api.setToken(token);
+  startActivityPing(() => api.activityPing());
+}
+
 /** The service no longer knows this session: nothing online can go on. */
 function sessionExpired() {
   if (!state.auth.loggedIn || state.sessionExpired) return;
   state.sessionExpired = true;
+  if (ACTIVITY) {
+    clearActivityToken();
+    api.setToken('');
+  }
   showAuthGate({ expired: true });
 }
 
@@ -6457,6 +6512,7 @@ async function boot() {
     const route = parseAppRoute();
     api.setBase(String(manifest.apiBase || ''));
     api.onUnauthorized = sessionExpired;
+    if (ACTIVITY) restoreActivitySession();
     await resolveSession();
     startRunSync();
     if (state.meta?.gameDay) state.today = state.meta.gameDay;

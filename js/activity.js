@@ -110,6 +110,9 @@ export function addMiniScreen(doc, readClock = () => '', every = setInterval) {
 
 let activeSdk = null;
 
+/** The SDK object of this page; null before the handshake started or outside an Activity. */
+export const discordSdk = () => activeSdk;
+
 /** Start the handshake with the Discord client and hand it every external link. */
 function connectDiscord(DiscordSDK) {
   const clientId = activityClientId(location.hostname);
@@ -152,4 +155,77 @@ export async function mountActivityDebug() {
   if (!activeSdk) return;
   const { mountDebugButton } = await import(new URL(`./activity-debug-button.js${VERSION}`, import.meta.url).href);
   mountDebugButton(activeSdk);
+}
+
+// --- Sign-in token of the Activity ------------------------------------------
+
+const SESSION_KEY = 'fitdle:v1:activity-session';
+const READY_TIMEOUT_MS = 15_000;
+const PING_MS = 60_000;
+
+/** The identifiers Discord put into the frame's address. */
+export function activityIds(search = globalThis.location?.search) {
+  const params = new URLSearchParams(search || '');
+  return { instance: params.get('instance_id') || '', launch: params.get('launch_id') || '' };
+}
+
+/**
+ * The token lives in sessionStorage of this frame, which a reload keeps. It is
+ * only used again for the same Activity launch: the same instance and the same
+ * launch identifier, so a token left over from an earlier launch is ignored.
+ * Nothing is written to localStorage or a cookie.
+ */
+export function readActivityToken({ storage = globalThis.sessionStorage, search } = {}) {
+  try {
+    const saved = JSON.parse(storage?.getItem(SESSION_KEY) || 'null');
+    const ids = activityIds(search);
+    if (!saved?.token || !ids.instance || saved.instance !== ids.instance || saved.launch !== ids.launch) return '';
+    return String(saved.token);
+  } catch {
+    return '';
+  }
+}
+
+export function storeActivityToken(token, { storage = globalThis.sessionStorage, search } = {}) {
+  try {
+    const ids = activityIds(search);
+    storage?.setItem(SESSION_KEY, JSON.stringify({ token, instance: ids.instance, launch: ids.launch }));
+  } catch {
+    // Without storage the sign-in simply does not survive a reload.
+  }
+}
+
+export function clearActivityToken({ storage = globalThis.sessionStorage } = {}) {
+  try {
+    storage?.removeItem(SESSION_KEY);
+  } catch {
+    // Nothing stored.
+  }
+}
+
+/**
+ * Resolves when the handshake with Discord is done. After a page reload Discord
+ * never answers a second handshake of the same frame, so this gives up.
+ */
+export function activityReady({ sdk = activeSdk, timeoutMs = READY_TIMEOUT_MS } = {}) {
+  if (!sdk) return Promise.reject(new Error('no-sdk'));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('ready-timeout')), timeoutMs);
+    sdk.ready().then(() => { clearTimeout(timer); resolve(sdk); }, (error) => { clearTimeout(timer); reject(error); });
+  });
+}
+
+/**
+ * The service drops a sign-in that was quiet for three minutes: ping once a minute,
+ * and at once when the page comes back to the front. Returns the function that stops it.
+ */
+export function startActivityPing(ping, { intervalMs = PING_MS, doc = globalThis.document } = {}) {
+  const send = () => { Promise.resolve(ping()).catch(() => {}); };
+  const timer = setInterval(send, intervalMs);
+  const visible = () => { if (doc?.visibilityState === 'visible') send(); };
+  doc?.addEventListener?.('visibilitychange', visible);
+  return () => {
+    clearInterval(timer);
+    doc?.removeEventListener?.('visibilitychange', visible);
+  };
 }
