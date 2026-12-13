@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gameDateKey, msUntilNextDowntime } from '../../js/game.js';
-import { config } from './config.mjs';
+import { activityLoginEnabled, config } from './config.mjs';
 import { activityDebugEnabled, registerActivityDebug } from './activity-debug.mjs';
 import { cleanupExpired } from './db.mjs';
+import { pruneActivity, registerActivityLoginRoutes } from './activity-login.mjs';
 import { registerAuthRoutes } from './auth.mjs';
 import { expireRuns, registerRunRoutes } from './runs.mjs';
 import { RUN_PROTOCOL_HEADER, RUN_PROTOCOL_VERSION } from '../../js/run-sync.js';
@@ -19,8 +20,12 @@ import { pruneTargetCaches } from './targets.mjs';
 import { sessionSecretWarnings, startupLines, startupWarnings } from './startup.mjs';
 import { loadUsageCache, startUsageRefresh } from './usage-refresh.mjs';
 
-/** Query strings may hold sign-in codes and room player ids: log the path only. */
-const logPath = (request) => String(request.url || '').split('?')[0];
+/**
+ * Query strings may hold sign-in codes and room player ids: log the path only.
+ * The sign-in request of an Activity is named in its path, so that goes too.
+ */
+const logPath = (request) => String(request.url || '').split('?')[0]
+  .replace(/^(\/api\/v1\/activity\/link\/)[^/]+/, '$1:id');
 
 function loggerOptions(logStream) {
   if (process.env.NODE_ENV === 'test' && !logStream) return false;
@@ -148,7 +153,13 @@ export async function buildApp({ logStream = null } = {}) {
       dataVersion: String(config.manifest?.dataVersion || ''),
       algorithmVersion: config.algorithmVersion,
       ...(config.publicContact ? { contact: config.publicContact } : {}),
-      features: { online: true, rooms: true, sso: Boolean(config.eve.clientId), ...(activityDebugEnabled() ? { activityDebug: true } : {}) },
+      features: {
+        online: true,
+        rooms: true,
+        sso: Boolean(config.eve.clientId),
+        activityLogin: activityLoginEnabled(),
+        ...(activityDebugEnabled() ? { activityDebug: true } : {}),
+      },
       runProtocol: RUN_PROTOCOL_VERSION,
       limits: {
         maxPlayers: config.roomMaxPlayers,
@@ -165,6 +176,7 @@ export async function buildApp({ logStream = null } = {}) {
 
   for (const warning of config.warnings) app.log.warn(warning);
   registerAuthRoutes(app, { onAccountReplaced: releaseSeats });
+  registerActivityLoginRoutes(app);
   registerRunRoutes(app);
   registerRoomRoutes(app);
   registerActivityDebug(app);
@@ -197,6 +209,8 @@ export async function buildApp({ logStream = null } = {}) {
     });
     // The addresses without .html, as GitHub Pages serves them too.
     for (const page of LEGAL_PAGES) app.get(`/${page}`, (request, reply) => reply.sendFile(`${page}.html`));
+    // Where the browser finishes the EVE sign-in of an Activity.
+    if (activityLoginEnabled()) app.get('/activity-login', (request, reply) => reply.sendFile('activity-login.html'));
   } else {
     app.log.warn(`static directory not found: ${config.staticDir}`);
   }
@@ -206,6 +220,7 @@ export async function buildApp({ logStream = null } = {}) {
     expireRuns();
     evictExpiredRooms();
     pruneLimits();
+    pruneActivity();
     pruneTargetCaches();
   }, 10 * 60 * 1000);
   cleanupTimer.unref?.();

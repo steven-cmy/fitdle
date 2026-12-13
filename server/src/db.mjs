@@ -163,6 +163,11 @@ if (!db.prepare('PRAGMA table_info(online_runs)').all().some((column) => column.
   if (!columns.includes('end_reason')) db.exec('ALTER TABLE online_runs ADD COLUMN end_reason TEXT');
 }
 
+// Added in 1.4.0: a sign-in started for an Activity remembers which request it completes.
+if (!db.prepare('PRAGMA table_info(oauth_states)').all().some((column) => column.name === 'link_id')) {
+  db.exec('ALTER TABLE oauth_states ADD COLUMN link_id TEXT');
+}
+
 // Accounts of earlier releases learn their owner hash at the next sign-in.
 if (!db.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'owner_hash')) {
   db.exec('ALTER TABLE users ADD COLUMN owner_hash TEXT');
