@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { gameDateKey, msUntilNextDowntime } from '../../js/game.js';
 import { activityLoginEnabled, config } from './config.mjs';
 import { activityDebugEnabled, registerActivityDebug } from './activity-debug.mjs';
-import { cleanupExpired } from './db.mjs';
+import { cleanupExpired, guarded } from './db.mjs';
 import { pruneActivity, registerActivityLoginRoutes } from './activity-login.mjs';
 import { registerAuthRoutes } from './auth.mjs';
 import { expireRuns, registerRunRoutes } from './runs.mjs';
@@ -43,6 +43,23 @@ function loggerOptions(logStream) {
     },
     ...(stream ? { stream } : {}),
   };
+}
+
+/** The housekeeping of every ten minutes; one failing step never holds back the rest. */
+export function runCleanup() {
+  guarded('cleanup of expired rows failed', cleanupExpired);
+  guarded('cleanup of old runs failed', expireRuns);
+  guarded('cleanup of rooms failed', evictExpiredRooms);
+  guarded('cleanup of limits failed', pruneLimits);
+  guarded('cleanup of Activity sign-ins failed', pruneActivity);
+  guarded('cleanup of targets failed', pruneTargetCaches);
+}
+
+/** Fastify's own answer to an unknown address, without the query string. */
+function notFound(request, reply) {
+  const message = `Route ${request.method}:${logPath(request)} not found`;
+  request.log.info(message);
+  reply.code(404).send({ message, error: 'Not Found', statusCode: 404 });
 }
 
 const HEALTH_PATH = '/api/v1/health';
@@ -110,7 +127,7 @@ export async function buildApp({ logStream = null } = {}) {
   const app = Fastify({
     logger: loggerOptions(logStream),
     logController: new QuietHealthLogController(),
-    trustProxy: true,
+    trustProxy: config.trustProxy,
     bodyLimit: 256 * 1024,
   });
   await app.register(cookie);
@@ -181,6 +198,8 @@ export async function buildApp({ logStream = null } = {}) {
   registerRoomRoutes(app);
   registerActivityDebug(app);
 
+  // Missing static files end here too.
+  app.setNotFoundHandler(notFound);
   app.setErrorHandler((error, request, reply) => {
     request.log?.error?.({ err: error, url: logPath(request) }, 'request failed');
     const status = Number(error.statusCode) || 500;
@@ -215,14 +234,7 @@ export async function buildApp({ logStream = null } = {}) {
     app.log.warn(`static directory not found: ${config.staticDir}`);
   }
 
-  const cleanupTimer = setInterval(() => {
-    cleanupExpired();
-    expireRuns();
-    evictExpiredRooms();
-    pruneLimits();
-    pruneActivity();
-    pruneTargetCaches();
-  }, 10 * 60 * 1000);
+  const cleanupTimer = setInterval(runCleanup, 10 * 60 * 1000);
   cleanupTimer.unref?.();
   app.addHook('onClose', async () => clearInterval(cleanupTimer));
   return app;
@@ -233,8 +245,8 @@ const isMain = process.argv[1]
 if (isMain || process.env.FITDLE_SERVER_MAIN === '1') {
   const app = await buildApp();
   loadUsageCache();
-  cleanupExpired();
-  expireRuns();
+  guarded('cleanup of expired rows failed', cleanupExpired);
+  guarded('cleanup of old runs failed', expireRuns);
   const restoredRooms = restoreRooms({ log: app.log });
   let stopUsageRefresh = () => {};
   try {

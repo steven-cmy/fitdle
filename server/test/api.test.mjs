@@ -32,7 +32,7 @@ process.env.API_CONTACT_PUBLIC = '0';
 process.env.ZKILL_MIN_INTERVAL_MS = '0';
 process.env.NODE_ENV = 'test';
 
-const { config, parseFlag } = await import('../src/config.mjs');
+const { config, parseFlag, parseTrustProxy } = await import('../src/config.mjs');
 const { characterIdFromSubject, identityFromClaims } = await import('../src/auth.mjs');
 const {
   ROOMS, evictExpiredRooms, flushRooms, normalizeRoomSettings, nextBigRoundStep,
@@ -42,7 +42,7 @@ const {
   resetTargets, shelfIdle, getDailyTarget, getRandomTarget, loadDailyPin, currentWeights,
 } = await import('../src/targets.mjs');
 const { expireRuns = () => {} } = await import('../src/runs.mjs');
-const { buildApp } = await import('../src/index.mjs');
+const { buildApp, runCleanup } = await import('../src/index.mjs');
 const { sessionSecretWarnings } = await import('../src/startup.mjs');
 const { db, capSessions, cleanupExpired } = await import('../src/db.mjs');
 const { profileStats, recordPlay } = await import('../src/stats.mjs');
@@ -1325,6 +1325,94 @@ test('logs carry paths without query strings', async () => {
   const text = lines.join('');
   assert.match(text, /\/api\/v1\/auth\/eve\/callback/);
   assert.equal(/SECRET|ops@example/.test(text), false);
+});
+
+test('an unknown address is answered and logged without its query string', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fitdle-404-'));
+  fs.writeFileSync(path.join(root, 'index.html'), 'home');
+  const previous = config.staticDir;
+  const lines = [];
+  // With static files a missing one ends in the same answer; without them the router says so.
+  for (const staticDir of [root, path.join(root, 'none')]) {
+    config.staticDir = staticDir;
+    const logged = await buildApp({ logStream: { write: (line) => lines.push(line) } });
+    try {
+      for (const [method, url, shown] of [
+        ['GET', '/nothing/here.js?code=SECRETCODE', '/nothing/here.js'],
+        ['POST', '/api/v1/nothing?state=SECRETSTATE', '/api/v1/nothing'],
+        ['GET', '/api/v1/activity/link/SECRETLINK/more?x=SECRETQUERY', '/api/v1/activity/link/:id/more'],
+      ]) {
+        const response = await logged.inject({ method, url });
+        assert.equal(response.statusCode, 404, url);
+        assert.match(response.headers['content-type'], /application\/json/);
+        assert.deepEqual(response.json(), { message: `Route ${method}:${shown} not found`, error: 'Not Found', statusCode: 404 });
+      }
+      const bad = await logged.inject({ method: 'GET', url: '/%zz?code=SECRETCODE' });
+      assert.equal(bad.statusCode, 400);
+    } finally {
+      await logged.close();
+      config.staticDir = previous;
+    }
+  }
+  fs.rmSync(root, { recursive: true, force: true });
+  assert.match(lines.join(''), /Route GET:\/nothing\/here\.js not found/);
+  assert.equal(/SECRET/.test(lines.join('')), false);
+});
+
+test('TRUST_PROXY says whose X-Forwarded-For counts', async () => {
+  const seen = async (value) => {
+    const parsed = parseTrustProxy(value);
+    assert.equal(parsed.warning, '', String(value));
+    const previous = config.trustProxy;
+    config.trustProxy = parsed.value;
+    const lines = [];
+    const logged = await buildApp({ logStream: { write: (line) => lines.push(JSON.parse(line)) } });
+    try {
+      await logged.inject({
+        method: 'GET', url: '/api/v1/meta', remoteAddress: '172.17.0.1', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.9, 162.158.1.1' },
+      });
+    } finally {
+      await logged.close();
+      config.trustProxy = previous;
+    }
+    return lines.find((line) => line.req).req.remoteAddress;
+  };
+  // 6.6.6.6 is what the visitor claims, 203.0.113.9 the visitor as the CDN saw it.
+  assert.equal(await seen(undefined), '6.6.6.6', 'the default is unchanged');
+  assert.equal(await seen('true'), '6.6.6.6');
+  assert.equal(await seen('2'), '203.0.113.9');
+  assert.equal(await seen('1'), '162.158.1.1');
+  assert.equal(await seen('0'), '172.17.0.1');
+  assert.equal(await seen('off'), '172.17.0.1');
+  assert.equal(await seen('172.16.0.0/12, 162.158.0.0/15'), '203.0.113.9');
+  assert.equal(await seen('uniquelocal,162.158.1.1'), '203.0.113.9');
+  for (const wrong of ['-1', '1.5', '99', 'nginx', '10.0.0.0/64', '10.0.0.0/', '1.2.3.4,,x']) {
+    const parsed = parseTrustProxy(wrong);
+    assert.equal(parsed.value, true, wrong);
+    assert.match(parsed.warning, /TRUST_PROXY/, wrong);
+  }
+});
+
+test('each cleanup step runs even when the others fail', async () => {
+  const cookie = await login('Cleanup Pilot');
+  const { code } = JSON.parse((await app.inject({
+    method: 'POST', url: '/api/v1/rooms', headers: { cookie, 'content-type': 'application/json' }, payload: {},
+  })).body);
+  flushRooms();
+  ROOMS.get(code).expiresAt = 1;
+  const warnings = [];
+  const quiet = console.warn;
+  console.warn = (message) => warnings.push(String(message));
+  db.exec('PRAGMA query_only = 1');
+  try {
+    runCleanup();
+  } finally {
+    db.exec('PRAGMA query_only = 0');
+    console.warn = quiet;
+  }
+  assert.equal(ROOMS.has(code), false, 'the step after the failed ones ran');
+  assert.ok(warnings.length >= 2 && warnings.every((line) => /^cleanup of .* failed/.test(line)), warnings.join('|'));
+  runCleanup();
 });
 
 test('only failed health checks are written to the request log', async () => {

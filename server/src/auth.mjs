@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { config, ssoConfigured } from './config.mjs';
+import { activityLoginEnabled, config, ssoConfigured } from './config.mjs';
 import { getUser, now, signInUser, statement } from './db.mjs';
-import { activitySession, bearerToken, completeLink, endSessionsOf, linkPending } from './activity-login.mjs';
+import {
+  activitySession, bearerToken, completeLink, confirmLink, endSessionsOf, isLinkId, useConfirmation,
+} from './activity-login.mjs';
 
 export const SESSION_COOKIE = 'fitdle_session';
 // Binds a login to the browser that started it; several tabs may log in at once.
+// Also holds the proof that this browser confirmed the sign-in of an Activity.
 const STATE_COOKIE = 'fitdle_sso';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_STATES = 5;
@@ -169,6 +172,19 @@ function loginFailed(reply, reason) {
   return reply.redirect(`${config.publicOrigin}/?auth_error=${reason}`);
 }
 
+/** The page a browser confirms (or retries) the sign-in of an Activity on. */
+function activityPage(reply, query) {
+  return reply.redirect(`${config.publicOrigin}/activity-login?${query}`);
+}
+
+/** Browsers name the page a POST comes from; no other site may confirm for a player. */
+function fromOwnPage(request) {
+  const site = request.headers['sec-fetch-site'];
+  return Boolean(config.publicOrigin)
+    && request.headers.origin === config.publicOrigin
+    && (site === undefined || site === 'same-origin');
+}
+
 /** `onAccountReplaced(nameKey)` runs when a sign-in starts a name over. */
 export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
   const signIn = ({ name, characterId, ownerHash }) => signInUser(nameKey(name), name, {
@@ -197,16 +213,45 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
     return { ok: true };
   });
 
+  // "Continue" on the confirmation page of an Activity sign-in. The proof goes
+  // into a cookie only: no address holds it, so it cannot be passed on.
+  if (activityLoginEnabled()) {
+    app.post('/api/v1/auth/eve/confirm', async (request, reply) => {
+      if (!fromOwnPage(request)) {
+        reply.code(403).send({ error: 'origin-not-allowed' });
+        return;
+      }
+      const proof = confirmLink(request.body?.link);
+      if (!proof) {
+        reply.code(404).send({ error: 'not-found' });
+        return;
+      }
+      setBrowserStates(reply, [...browserStates(request), proof]);
+      return { ok: true };
+    });
+  }
+
   app.get('/api/v1/auth/eve/start', async (request, reply) => {
     if (!ssoConfigured()) {
       reply.code(503).send({ error: 'sso-not-configured' });
       return;
     }
+    // A sign-in for an Activity needs the confirmation of this browser; without
+    // it the player sees the page, never an ordinary sign-in instead.
+    let linkId = null;
+    let states = browserStates(request);
+    if (activityLoginEnabled() && request.query?.link !== undefined) {
+      linkId = String(request.query.link);
+      if (!isLinkId(linkId)) return activityPage(reply, 'expired=1');
+      const proof = states.find((value) => useConfirmation(linkId, value));
+      if (!proof) return activityPage(reply, `link=${linkId}`);
+      states = states.filter((value) => value !== proof);
+    }
     let metadata;
     try {
       metadata = await getMetadata();
     } catch {
-      return loginFailed(reply, 'sso');
+      return linkId ? activityPage(reply, `link=${linkId}&failed=1`) : loginFailed(reply, 'sso');
     }
     const state = randomToken(24);
     const verifier = randomToken(32);
@@ -214,10 +259,9 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
     const t = now();
     statement('DELETE FROM oauth_states WHERE expires_at <= ?').run(t);
     // A sign-in started from an Activity remembers the request it completes.
-    const linkId = String(request.query?.link || '');
     statement('INSERT INTO oauth_states(state, verifier, return_to, created_at, expires_at, link_id) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(state, verifier, safeReturn(request.query?.return), t, t + STATE_TTL_MS, linkId && linkPending(linkId) ? linkId : null);
-    setBrowserStates(reply, [...browserStates(request), state]);
+      .run(state, verifier, safeReturn(request.query?.return), t, t + STATE_TTL_MS, linkId);
+    setBrowserStates(reply, [...states, state]);
     const url = new URL(metadata.authorization_endpoint);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', config.eve.clientId);
@@ -238,9 +282,15 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
     const code = String(request.query?.code || '');
     const row = statement('SELECT * FROM oauth_states WHERE state = ? AND expires_at > ?').get(state, now());
     const states = browserStates(request);
-    if (!row || !code || !states.includes(state)) return loginFailed(reply, 'state');
+    if (!row || !states.includes(state)) return loginFailed(reply, 'state');
     statement('DELETE FROM oauth_states WHERE state = ?').run(state);
     setBrowserStates(reply, states.filter((value) => value !== state));
+    // The request of an Activity stays open: its page offers another try.
+    const failed = (reason) => (row.link_id
+      ? activityPage(reply, `link=${row.link_id}&failed=1`)
+      : loginFailed(reply, reason));
+    // Cancelled at EVE: there is a state but no code.
+    if (!code) return failed('state');
     try {
       const metadata = await getMetadata();
       const token = await exchangeCode(metadata, code, row.verifier);
@@ -249,14 +299,14 @@ export function registerAuthRoutes(app, { onAccountReplaced = null } = {}) {
       if (row.link_id) {
         // The Activity collects its own token: this browser gets no session.
         const done = completeLink(row.link_id, user.name_key);
-        return reply.redirect(`${config.publicOrigin}/activity-login?${done ? 'done=1' : 'expired=1'}`);
+        return activityPage(reply, done ? 'done=1' : 'expired=1');
       }
       createSession(user.display_name, reply);
       const target = safeReturn(row.return_to);
       const redirect = config.publicOrigin ? `${config.publicOrigin}${target}` : target;
       return reply.redirect(redirect);
     } catch {
-      return loginFailed(reply, 'sso');
+      return failed('sso');
     }
   });
 

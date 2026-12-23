@@ -274,6 +274,10 @@ test('the browser page of the sign-in is built, escapes nothing it cannot and na
   const html = renderActivityLoginPage();
   assert.match(html, /\/api\/v1\/activity\/link\//);
   assert.match(html, /\/api\/v1\/auth\/eve\/start\?link=/);
+  // The page confirms with its own request first; no link leads straight to EVE.
+  assert.match(html, /fetch\('\/api\/v1\/auth\/eve\/confirm', \{\s*method: 'POST'/);
+  assert.doesNotMatch(html, /\.href = '\/api/);
+  for (const text of ['The sign-in was not finished', '登录未完成']) assert.ok(html.includes(text), text);
   // The Discord name is put in as text, never as markup.
   assert.match(html, /message\.textContent = text\.ask\.replace/);
   assert.doesNotMatch(html, /innerHTML/);
