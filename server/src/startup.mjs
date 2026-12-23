@@ -55,7 +55,7 @@ export function startupLines(config = defaultConfig, { node = process.version, n
   const apiOrigin = config.apiOrigin && config.apiOrigin !== config.publicOrigin ? ` | API origin ${config.apiOrigin}` : '';
   return [
     `FITDLE ${config.version || 'unknown'} | API v${API_VERSION} | run protocol v${RUN_PROTOCOL_VERSION} | WebSocket protocol v${PROTOCOL_VERSION} | algorithm ${config.algorithmVersion} | Node ${node}`,
-    `Origin ${config.publicOrigin || 'PUBLIC_ORIGIN not set'}${apiOrigin} | listen ${config.host}:${config.port} | proxy headers trusted`,
+    `Origin ${config.publicOrigin || 'PUBLIC_ORIGIN not set'}${apiOrigin} | listen ${config.host}:${config.port} | proxies trusted: ${config.trustProxyLabel}`,
     `Data ${String(config.manifest?.dataVersion || 'unknown')} | database ${config.databasePath} | static ${config.staticDir}`,
     `Game day starts ${clock(config.gameDayStartMinutes)} UTC (${config.gameDayStartSource})`,
     `Sign-in: SSO ${ssoConfigured() ? 'configured' : 'not configured'} | session secret ${config.sessionSecret ? (config.sessionSecretSource === 'random' ? 'RANDOM, valid until restart' : 'configured') : 'NOT SET (public default)'} | dev sign-in ${config.devAuth ? 'ON' : 'off'} | Activity sign-in ${activityLoginEnabled() ? 'ON' : 'off'}`,

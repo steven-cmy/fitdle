@@ -274,6 +274,16 @@ translation [README.zh-CN.md](README.zh-CN.md).
 - Requests are limited per player (`server/src/limits.mjs`). Logs carry paths without
   query strings, startup logs a few lines (`server/src/startup.mjs`): release, API, run and WebSocket protocol
   versions, origin, data, sign-in flags, target and limit settings; yes/no for secrets, never values, and the SSO state is bound to the browser by a short-lived cookie.
+  Unknown addresses go through `notFound` (`server/src/index.mjs`): Fastify's own handler would log and return the query string.
+- `TRUST_PROXY` (`parseTrustProxy`) decides which `X-Forwarded-For` entry is the
+  visitor: unset or `true` trusts all (the first entry, which a visitor can make up), a
+  number is the proxies in front, a list their addresses, `0`/`false` ignores the header.
+  Keep the default: a wrong count would put every visitor behind one address limit.
+  Never hand Fastify a plain number, it treats that as "trust nobody".
+- Database writes in timers and at shutdown go through `guarded` (`server/src/db.mjs`):
+  room snapshots, the row of an empty channel room and every step of `runCleanup`. A
+  failure is one warning without ids or names; the room plays on and its next change
+  is stored again. A new timer that touches the database uses it too.
 - Log format (`server/src/log-format.mjs`): pino JSON, or readable lines on a
   terminal outside production; `LOG_FORMAT=json|pretty` overrides. The readable
   form rewrites the serialized JSON, so redaction is the same. Startup lines stay
@@ -347,8 +357,9 @@ translation [README.zh-CN.md](README.zh-CN.md).
 - Asynchronous target loads go through `loadMatch`; check `current()` before
   touching the room. Only one load runs per room, and ending the match cancels it.
 - The owner is always a player in the room (`ensureOwner`). Players who never
-  connect leave after the reconnect grace. Arbitration progress after a leave,
-  timeout or dealer return goes through `checkArbitrationProgress`.
+  connect leave after the reconnect grace. Arbitration progress after a guess,
+  leave, timeout or dealer return goes through `checkArbitrationProgress`; it waits for
+  pilots inside the reconnect grace, who may still guess.
 - Room messages and wrong room passwords are limited per player.
 - `js/rooms.js` panels are skeletons of regions; update regions, never replace a
   panel. The chat input, open selects and running holds must survive updates.
@@ -875,12 +886,20 @@ code on the player path (no OAuth, no token exchange, cookies untouched).
   `authorize` (scope `identify`, `prompt: none`) → `POST /api/v1/activity/link`
   (code, instance id; the service exchanges the code and learns the Discord user) → the
   page opens `/activity-login?link=<id>` in the player's browser (`openExternalLink`) →
-  EVE SSO there (`/auth/eve/start?link=`, `oauth_states.link_id`); the callback completes
+  "continue" there sends a same-origin `POST /auth/eve/confirm` → EVE SSO
+  (`/auth/eve/start?link=`, `oauth_states.link_id`); the callback completes
   the link and sets **no** cookie session → the Activity polls
   `GET /activity/link/:id` with its poll secret and receives the token once.
+- `start?link=` needs the proof that `confirm` adds to the `fitdle_sso` cookie (no further
+  cookie; valid for 2 minutes, one use, for that link only; its hash is kept with the
+  link). Without it the player is sent to the confirmation page, never into an ordinary
+  sign-in. `confirm` accepts only the page's own origin and never puts the proof into an
+  address or an answer. A cancelled or failed sign-in returns to
+  `/activity-login?link=<id>&failed=1`, where it can be tried again while the link lives.
 - Everything lives in memory: links (10 min, 500 max), sessions (idle 3 min — the page
   pings `POST /activity/ping` every 60 s and on becoming visible — absolute 12 h,
-  2000 max), the instance cache (30 s). A restart signs everyone out. The token is stored
+  2000 max), the instance cache (30 s; asked again when the player is not in the cached list,
+  requests at the same time are shared). A restart signs everyone out. The token is stored
   as a hash. A session is bound to the Discord key, the instance id and the character; a
   new sign-in of the same character, a replaced account or logout ends it.
   `discordKey` and `channelKey` are HMACs with a key derived from `SESSION_SECRET`; raw
