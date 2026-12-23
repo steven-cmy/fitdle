@@ -196,6 +196,18 @@ export function now() {
   return Date.now();
 }
 
+/**
+ * Runs work that must never stop the service (timers, shutdown): a failure, such
+ * as a full disk or a locked database, is one warning without ids or names.
+ */
+export function guarded(failure, work) {
+  try {
+    work();
+  } catch (error) {
+    console.warn(`${failure}: ${error?.errstr || error?.code || error?.name || 'error'}`);
+  }
+}
+
 export function cleanupExpired() {
   const t = now();
   statement('DELETE FROM sessions WHERE expires_at <= ?').run(t);

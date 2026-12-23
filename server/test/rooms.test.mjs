@@ -28,6 +28,21 @@ const { resetTargets } = await import('../src/targets.mjs');
 const { buildApp } = await import('../src/index.mjs');
 const { db } = await import('../src/db.mjs');
 
+/** Runs `act` while every database write fails; returns the warnings it logged. */
+async function withoutWrites(act) {
+  const warnings = [];
+  const quiet = console.warn;
+  console.warn = (message) => warnings.push(String(message));
+  db.exec('PRAGMA query_only = 1');
+  try {
+    await act();
+  } finally {
+    db.exec('PRAGMA query_only = 0');
+    console.warn = quiet;
+  }
+  return warnings;
+}
+
 const GRACE = 250;
 config.roomReconnectGraceMs = GRACE;
 config.roomHeartbeatMs = 60;
@@ -575,6 +590,44 @@ test('arbitration settles when the last pending guesser times out', async () => 
   await wait(60);
   assert.equal(room.match.round, 1, 'a short drop keeps the turn open');
   await until(() => room.match?.round === 2, 'round advanced after the grace');
+  await closeAll(pilots, setup.code);
+});
+
+test('arbitration waits for a pilot who dropped before the others guessed', async () => {
+  const setup = await startArbitration(3);
+  const { room, pilots } = setup;
+  await publish(setup);
+  config.roomReconnectGraceMs = 2000;
+  try {
+    pilots[2].ws.terminate();
+    await until(() => !room.players.get(pilots[2].id).connected, 'dropped');
+    pilots[1].send({ t: 'guess', text: 'definitely wrong' });
+    await until(() => room.match.guessed.size === 1 || room.match.round > 1, 'the other guess');
+    await wait(60);
+    assert.equal(room.match.round, 1, 'the round waits during the grace');
+    assert.equal(room.match.phase, 'player');
+    await pilots[2].open();
+    assert.equal(room.match.round, 1);
+    pilots[2].send({ t: 'guess', text: 'also wrong' });
+    await until(() => room.match?.round === 2, 'round advanced after the late guess');
+    assert.equal(room.match.guesses, 2, 'both guesses counted');
+  } finally {
+    config.roomReconnectGraceMs = GRACE;
+  }
+  await closeAll(pilots, setup.code);
+});
+
+test('arbitration goes on when a pilot who dropped first never returns', async () => {
+  const setup = await startArbitration(3);
+  const { room, pilots } = setup;
+  await publish(setup);
+  pilots[2].ws.terminate();
+  await until(() => !room.players.get(pilots[2].id).connected, 'dropped');
+  pilots[1].send({ t: 'guess', text: 'definitely wrong' });
+  await until(() => room.match.guessed.size === 1 || room.match.round > 1, 'the other guess');
+  assert.equal(room.match.round, 1);
+  await until(() => room.match?.round === 2, 'round advanced after the grace');
+  assert.equal(room.players.has(pilots[2].id), false);
   await closeAll(pilots, setup.code);
 });
 
@@ -1216,4 +1269,43 @@ test('expired rooms and snapshots without sign-in keys are not restored', async 
   for (const player of ROOMS.get(fresh.code).players.values()) clearTimeout(player.reconnectTimer);
   ROOMS.clear();
   db.prepare('DELETE FROM rooms WHERE code = ?').run('BROKEN');
+});
+
+test('a failing database write neither stops the room nor the later snapshots', async () => {
+  const { pilots, room, code } = await makeRoom(2);
+  flushRooms();
+  const stored = () => JSON.parse(db.prepare('SELECT state_json FROM rooms WHERE code = ?').get(code).state_json).gameplay;
+  const warnings = await withoutWrites(async () => {
+    pilots[0].send({ t: 'settings', gameplay: 'timed' });
+    await until(() => room.gameplay === 'timed', 'settings');
+    await wait(400);
+  });
+  assert.equal(stored(), null, 'nothing was written');
+  assert.ok(warnings.some((line) => /room snapshot not written/.test(line)));
+  assert.equal(warnings.some((line) => line.includes(code) || line.includes('Pilot') || /\d{4,}/.test(line)), false, 'no room or player in the warning');
+  pilots[0].send({ t: 'settings', gameplay: 'audit' });
+  await until(() => stored() === 'audit', 'the next change is stored again');
+  await closeAll(pilots, code);
+});
+
+test('one room that cannot be written does not keep the others from being saved', async () => {
+  const bad = await makeRoom(1);
+  const good = await makeRoom(1);
+  flushRooms();
+  bad.pilots[0].send({ t: 'settings', gameplay: 'timed' });
+  await until(() => bad.room.gameplay === 'timed', 'first room');
+  good.pilots[0].send({ t: 'settings', gameplay: 'timed' });
+  await until(() => good.room.gameplay === 'timed', 'second room');
+  bad.room.passwordHash = 1n; // cannot be serialized
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    flushRooms();
+  } finally {
+    console.warn = quiet;
+    bad.room.passwordHash = '';
+  }
+  assert.equal(JSON.parse(db.prepare('SELECT state_json FROM rooms WHERE code = ?').get(good.code).state_json).gameplay, 'timed');
+  await closeAll(bad.pilots, bad.code);
+  await closeAll(good.pilots, good.code);
 });

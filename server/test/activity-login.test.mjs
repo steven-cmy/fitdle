@@ -69,6 +69,7 @@ const instances = {
 };
 let discordDown = false;
 let instanceRequests = 0;
+let instanceDelay = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -86,6 +87,7 @@ globalThis.fetch = async (input, init = {}) => {
   const instance = /activity-instances\/(\w+)$/.exec(url);
   if (instance) {
     instanceRequests += 1;
+    if (instanceDelay) await new Promise((resolve) => setTimeout(resolve, instanceDelay));
     assert.equal(init.headers.Authorization, 'Bot bot-token-value');
     if (discordDown) return new Response('down', { status: 500 });
     const entry = instances[instance[1]];
@@ -126,19 +128,41 @@ const call = (method, url, { token, body } = {}) => realFetch(base + url, {
 });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const SITE = 'http://127.0.0.1:8790';
+const confirm = (linkId, headers = {}) => realFetch(`${base}/api/v1/auth/eve/confirm`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', origin: SITE, 'sec-fetch-site': 'same-origin', ...headers },
+  body: JSON.stringify({ link: linkId }),
+});
+const cookieOf = (response, name) => response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`))?.split(';')[0] || '';
+const openStart = (linkId, cookie = '') => realFetch(`${base}/api/v1/auth/eve/start?link=${linkId}`, {
+  redirect: 'manual', headers: cookie ? { cookie } : {},
+});
+/** The confirmation page: Continue, then on to EVE. */
+async function confirmedStart(linkId) {
+  const confirmed = await confirm(linkId);
+  assert.equal(confirmed.status, 200);
+  const start = await openStart(linkId, cookieOf(confirmed, 'fitdle_sso'));
+  assert.equal(start.status, 302);
+  assert.match(start.headers.get('location'), /\/authorize\?/);
+  return start;
+}
+const callbackOf = (start, query = 'code=eve-code', cookie = cookieOf(start, 'fitdle_sso')) => realFetch(
+  `${base}/api/v1/auth/eve/callback?${query}&state=${new URL(start.headers.get('location')).searchParams.get('state')}`,
+  { redirect: 'manual', headers: cookie ? { cookie } : {} },
+);
+const newLink = async (code = 'code-a', instanceId = 'inst1') => {
+  resetLimits();
+  return call('POST', '/api/v1/activity/link', { body: { code, instanceId } }).then((r) => r.json());
+};
+
 /** The whole sign-in: Discord code -> request -> EVE in "another browser" -> token. */
 async function login(code, instanceId, character) {
   resetLimits();
   eveCharacter = character;
   const link = await call('POST', '/api/v1/activity/link', { body: { code, instanceId } }).then((r) => r.json());
   assert.ok(link.linkId, JSON.stringify(link));
-  const start = await realFetch(`${base}/api/v1/auth/eve/start?link=${link.linkId}`, { redirect: 'manual' });
-  assert.equal(start.status, 302);
-  const state = new URL(start.headers.get('location')).searchParams.get('state');
-  const stateCookie = start.headers.getSetCookie()[0].split(';')[0];
-  const callback = await realFetch(`${base}/api/v1/auth/eve/callback?code=eve-code&state=${state}`, {
-    redirect: 'manual', headers: { cookie: stateCookie },
-  });
+  const callback = await callbackOf(await confirmedStart(link.linkId));
   assert.equal(callback.headers.get('location'), 'http://127.0.0.1:8790/activity-login?done=1');
   assert.ok(!callback.headers.getSetCookie().some((cookie) => cookie.startsWith('fitdle_session=')), 'the browser gets no session');
   await wait(1050); // the poll of one request is limited to once a second
@@ -176,10 +200,7 @@ test('full sign-in: request, confirmation data, EVE in another browser, one toke
   await wait(1050);
   assert.deepEqual(await call('GET', `/api/v1/activity/link/${link.linkId}`, { token: link.pollSecret }).then((r) => r.json()), { status: 'pending' });
 
-  const start = await realFetch(`${base}/api/v1/auth/eve/start?link=${link.linkId}`, { redirect: 'manual' });
-  const state = new URL(start.headers.get('location')).searchParams.get('state');
-  const stateCookie = start.headers.getSetCookie()[0].split(';')[0];
-  const callback = await realFetch(`${base}/api/v1/auth/eve/callback?code=eve-code&state=${state}`, { redirect: 'manual', headers: { cookie: stateCookie } });
+  const callback = await callbackOf(await confirmedStart(link.linkId));
   assert.equal(callback.headers.get('location'), 'http://127.0.0.1:8790/activity-login?done=1');
   assert.ok(!callback.headers.getSetCookie().some((cookie) => cookie.startsWith('fitdle_session=')));
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0, 'nothing in the session table');
@@ -199,23 +220,97 @@ test('full sign-in: request, confirmation data, EVE in another browser, one toke
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users WHERE name_key = ?').get('alpha pilot').n, 1);
 });
 
-test('a request is completed once; a finished or made-up link gives an ordinary sign-in', async () => {
+test('a request is completed once; a finished or made-up one never becomes an ordinary sign-in', async () => {
   eveCharacter = ALPHA;
-  const link = await call('POST', '/api/v1/activity/link', { body: { code: 'code-a', instanceId: 'inst1' } }).then((r) => r.json());
-  const first = await realFetch(`${base}/api/v1/auth/eve/start?link=${link.linkId}`, { redirect: 'manual' });
-  const second = await realFetch(`${base}/api/v1/auth/eve/start?link=${link.linkId}`, { redirect: 'manual' });
-  const finish = async (response) => {
-    const state = new URL(response.headers.get('location')).searchParams.get('state');
-    return realFetch(`${base}/api/v1/auth/eve/callback?code=c&state=${state}`, {
-      redirect: 'manual', headers: { cookie: response.headers.getSetCookie()[0].split(';')[0] },
-    });
+  const link = await newLink();
+  const first = await confirmedStart(link.linkId);
+  const second = await confirmedStart(link.linkId);
+  assert.match((await callbackOf(first)).headers.get('location'), /activity-login\?done=1/);
+  assert.match((await callbackOf(second)).headers.get('location'), /activity-login\?expired=1/);
+  assert.equal((await confirm(link.linkId)).status, 404, 'nothing left to confirm');
+  assert.equal((await confirm('made-up-request')).status, 404);
+  for (const [value, target] of [
+    [link.linkId, `${SITE}/activity-login?link=${link.linkId}`],
+    ['made-up-request', `${SITE}/activity-login?link=made-up-request`],
+    ['', `${SITE}/activity-login?expired=1`],
+    ['%2F%2Fevil.test', `${SITE}/activity-login?expired=1`],
+  ]) {
+    const start = await openStart(value);
+    assert.equal(start.status, 302);
+    assert.equal(start.headers.get('location'), target);
+    assert.equal(cookieOf(start, 'fitdle_sso'), '', 'no sign-in was started');
+  }
+  // The ordinary sign-in of the website needs none of this.
+  const plain = await realFetch(`${base}/api/v1/auth/eve/start`, { redirect: 'manual' });
+  assert.ok(cookieOf(await callbackOf(plain), 'fitdle_session'));
+});
+
+test('a sign-in for an Activity starts only after the confirmation page, in that browser', async () => {
+  eveCharacter = ALPHA;
+  const link = await newLink();
+  const other = await newLink('code-b');
+  const page = `${SITE}/activity-login?link=${link.linkId}`;
+  const refused = async (linkId, cookie, target = page) => {
+    const start = await openStart(linkId, cookie);
+    assert.equal(start.headers.get('location'), target);
+    assert.equal(cookieOf(start, 'fitdle_sso'), '');
   };
-  assert.match((await finish(first)).headers.get('location'), /activity-login\?done=1/);
-  assert.match((await finish(second)).headers.get('location'), /activity-login\?expired=1/);
-  const plain = await realFetch(`${base}/api/v1/auth/eve/start?link=${link.linkId}`, { redirect: 'manual' });
-  const plainEnd = await finish(plain);
-  assert.ok(plainEnd.headers.getSetCookie().some((cookie) => cookie.startsWith('fitdle_session=')));
-  assert.ok(!plainEnd.headers.get('location').includes('activity-login'));
+  await refused(link.linkId, '');
+  await refused(link.linkId, `fitdle_sso=${'a'.repeat(43)}`);
+
+  // Only the page itself may confirm.
+  for (const headers of [
+    { origin: 'https://evil.test' }, { origin: 'null' }, { origin: '' },
+    { 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' },
+  ]) {
+    const response = await confirm(link.linkId, headers);
+    assert.equal(response.status, 403, JSON.stringify(headers));
+    assert.equal(cookieOf(response, 'fitdle_sso'), '');
+  }
+  const get = await realFetch(`${base}/api/v1/auth/eve/confirm?link=${link.linkId}`);
+  assert.equal(get.status, 404, 'no address hands it out');
+
+  const confirmed = await confirm(link.linkId);
+  const raw = confirmed.headers.getSetCookie().find((cookie) => cookie.startsWith('fitdle_sso='));
+  assert.match(raw, /HttpOnly/i);
+  assert.match(raw, /SameSite=Lax/i);
+  const cookie = raw.split(';')[0];
+  assert.equal(JSON.stringify(await confirmed.json()).includes(cookie.split('=')[1]), false, 'the page never sees it');
+  await refused(other.linkId, cookie, `${SITE}/activity-login?link=${other.linkId}`);
+  assert.match((await openStart(link.linkId, cookie)).headers.get('location'), /\/authorize\?/);
+  await refused(link.linkId, cookie);
+
+  // It is short-lived.
+  const late = cookieOf(await confirm(link.linkId), 'fitdle_sso');
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 3 * 60 * 1000;
+    await refused(link.linkId, late);
+  } finally {
+    Date.now = realNow;
+  }
+  await wait(1050);
+  assert.deepEqual(await call('GET', `/api/v1/activity/link/${link.linkId}`, { token: link.pollSecret }).then((r) => r.json()), { status: 'pending' });
+});
+
+test('a sign-in that was not finished leads back to the page and can be tried again', async () => {
+  eveCharacter = ALPHA;
+  const link = await newLink();
+  const back = `${SITE}/activity-login?link=${link.linkId}&failed=1`;
+  const cancelled = await confirmedStart(link.linkId);
+  // Without the cookie of that browser the state names no request.
+  assert.equal((await callbackOf(cancelled, 'error=access_denied', '')).headers.get('location'), `${SITE}/?auth_error=state`);
+  assert.equal((await callbackOf(cancelled, 'error=access_denied')).headers.get('location'), back);
+  assert.equal((await callbackOf(cancelled)).headers.get('location'), `${SITE}/?auth_error=state`, 'the state was used up');
+  // Any other failure of that sign-in ends there as well.
+  const broken = await confirmedStart(link.linkId);
+  eveCharacter = { ...ALPHA, name: '' };
+  assert.equal((await callbackOf(broken)).headers.get('location'), back);
+  eveCharacter = ALPHA;
+  assert.match((await callbackOf(await confirmedStart(link.linkId))).headers.get('location'), /activity-login\?done=1/);
+  // The ordinary sign-in still ends on the home page.
+  const plain = await realFetch(`${base}/api/v1/auth/eve/start`, { redirect: 'manual' });
+  assert.equal((await callbackOf(plain, 'error=access_denied')).headers.get('location'), `${SITE}/?auth_error=state`);
 });
 
 test('creating requests is rate limited per address and per Discord user', async () => {
@@ -417,6 +512,57 @@ test('channel room: full rooms, Discord errors and the short cache', async () =>
   discordDown = false;
   assert.equal(down.status, 502);
   assert.deepEqual(await down.json(), { error: 'discord-unavailable' });
+});
+
+test('channel room: someone who joined after the list was cached is looked up again', async () => {
+  resetRooms();
+  instances.inst8 = { channel: '777000000000008', users: ['9000000000000001'] };
+  const alpha = await login('code-a', 'inst8', ALPHA);
+  const bravo = await login('code-b', 'inst8', BRAVO);
+  const charlie = await login('code-c', 'inst8', CHARLIE);
+  const press = (token) => call('POST', '/api/v1/activity/room', { token, body: {} });
+  const first = await press(alpha.token).then((r) => r.json());
+  instances.inst8.users.push('9000000000000002');
+  const before = instanceRequests;
+  const second = await press(bravo.token);
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).code, first.code);
+  assert.equal(instanceRequests - before, 1);
+  assert.equal((await press(alpha.token)).status, 200);
+  assert.equal(instanceRequests - before, 1, 'the new list is cached');
+  // Someone who is not there stays out, and presses at the same time share one request.
+  instanceDelay = 150;
+  const outside = await Promise.all([press(charlie.token), press(charlie.token), press(charlie.token)]);
+  instanceDelay = 0;
+  assert.deepEqual(outside.map((response) => response.status), [403, 403, 403]);
+  assert.equal(instanceRequests - before, 2);
+});
+
+test('channel room: a failing delete does not stop the service', async () => {
+  resetRooms();
+  const alpha = await login('code-a', 'inst1', ALPHA);
+  const joined = await call('POST', '/api/v1/activity/room', { token: alpha.token, body: {} }).then((r) => r.json());
+  flushRooms();
+  const socket = new WebSocket(`${wsBase}${joined.wsPath}&v=${PROTOCOL_VERSION}`);
+  await new Promise((resolve) => {
+    socket.on('open', () => socket.send(JSON.stringify({ t: 'auth', token: alpha.token })));
+    socket.on('message', (raw) => { if (JSON.parse(String(raw)).t === 'welcome') resolve(); });
+  });
+  const warnings = [];
+  const quiet = console.warn;
+  console.warn = (message) => warnings.push(String(message));
+  db.exec('PRAGMA query_only = 1');
+  try {
+    socket.send(JSON.stringify({ t: 'leave' }));
+    await wait(400);
+  } finally {
+    db.exec('PRAGMA query_only = 0');
+    console.warn = quiet;
+  }
+  assert.equal(ROOMS.has(joined.code), false);
+  assert.ok(warnings.length >= 1);
+  assert.equal(warnings.some((line) => line.includes(joined.code) || line.includes('Alpha')), false);
+  assert.equal((await call('GET', '/api/v1/health')).status, 200);
 });
 
 test('channel room: the owner passes on, the last one out removes the room and the channel', async () => {

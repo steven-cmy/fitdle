@@ -12,6 +12,8 @@ import { activityLoginEnabled, config } from './config.mjs';
 import { withinLimit } from './limits.mjs';
 
 export const LINK_TTL_MS = 10 * 60 * 1000;
+/** From "continue" on the confirmation page to the start of the EVE sign-in. */
+export const CONFIRM_TTL_MS = 2 * 60 * 1000;
 export const MAX_LINKS = 500;
 export const MAX_SESSIONS = 2000;
 /** A session is dropped after this long without a request, ping or socket message. */
@@ -21,14 +23,17 @@ const INSTANCE_CACHE_MS = 30 * 1000;
 const DISCORD_API = 'https://discord.com/api/v10';
 const DISCORD_UA = 'DiscordBot (https://github.com/steven-cmy/fitdle, 1)';
 const TOKEN_PATTERN = /^[\w-]{32,64}$/;
+const LINK_PATTERN = /^[\w-]{8,64}$/;
 const INSTANCE_PATTERN = /^[\w-]{1,64}$/;
 
-/** linkId -> { pollHash, discordKey, discordName, instanceId, status, nameKey, expiresAt } */
+/** linkId -> { pollHash, discordKey, discordName, instanceId, status, nameKey, expiresAt, confirm } */
 const LINKS = new Map();
 /** tokenHash -> { nameKey, discordKey, instanceId, createdAt, lastSeen } */
 const SESSIONS = new Map();
 /** instanceId -> { at, value } */
 const INSTANCES = new Map();
+/** instanceId -> the running request to Discord, shared by everyone who asks meanwhile */
+const INSTANCE_REQUESTS = new Map();
 
 const clock = () => Date.now();
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
@@ -97,8 +102,29 @@ export function linkInfo(linkId) {
   return link ? { discordName: link.discordName, status: link.status } : null;
 }
 
-export function linkPending(linkId) {
-  return liveLink(linkId)?.status === 'pending';
+export const isLinkId = (value) => LINK_PATTERN.test(String(value || ''));
+
+/**
+ * The player pressed "continue" on the confirmation page. Returns the one-time
+ * proof their browser keeps in a cookie (a newer one replaces it), or '' when
+ * the request is not open.
+ */
+export function confirmLink(linkId) {
+  const link = liveLink(linkId);
+  if (link?.status !== 'pending') return '';
+  const proof = random(32);
+  link.confirm = { hash: sha256(proof), expiresAt: clock() + CONFIRM_TTL_MS };
+  return proof;
+}
+
+/** True once for the proof of exactly this request, while both are valid. */
+export function useConfirmation(linkId, proof) {
+  const link = liveLink(linkId);
+  if (link?.status !== 'pending' || !link.confirm || !proof) return false;
+  const { hash, expiresAt } = link.confirm;
+  if (!safeEqual(hash, sha256(proof))) return false;
+  link.confirm = null;
+  return expiresAt > clock();
 }
 
 /** The EVE sign-in of a pending request finished for this account. */
@@ -198,6 +224,7 @@ export function resetActivity() {
   LINKS.clear();
   SESSIONS.clear();
   INSTANCES.clear();
+  INSTANCE_REQUESTS.clear();
 }
 
 // --- Discord ----------------------------------------------------------------
@@ -249,12 +276,26 @@ async function discordUser(code) {
 
 /**
  * Who is in an Activity instance, according to Discord (bot token). Cached for a
- * short while. Returns { channelId, users: string[] } or null when Discord does
- * not know the instance.
+ * short while; a cached list in which `isListed(userId)` finds nobody may be
+ * older than the player's arrival, so Discord is asked again. Returns
+ * { channelId, users: string[] } or null when Discord does not know the instance.
  */
-export async function activityInstance(instanceId) {
+export function activityInstance(instanceId, isListed) {
   const cached = INSTANCES.get(instanceId);
-  if (cached && clock() - cached.at < INSTANCE_CACHE_MS) return cached.value;
+  if (cached && clock() - cached.at < INSTANCE_CACHE_MS && cached.value?.users.some(isListed)) {
+    return Promise.resolve(cached.value);
+  }
+  let request = INSTANCE_REQUESTS.get(instanceId);
+  if (!request) {
+    request = requestInstance(instanceId).finally(() => {
+      if (INSTANCE_REQUESTS.get(instanceId) === request) INSTANCE_REQUESTS.delete(instanceId);
+    });
+    INSTANCE_REQUESTS.set(instanceId, request);
+  }
+  return request;
+}
+
+async function requestInstance(instanceId) {
   const { clientId, botToken } = config.activity;
   const response = await fetch(`${DISCORD_API}/applications/${clientId}/activity-instances/${encodeURIComponent(instanceId)}`, {
     headers: { Authorization: `Bot ${botToken}`, Accept: 'application/json', 'User-Agent': DISCORD_UA },

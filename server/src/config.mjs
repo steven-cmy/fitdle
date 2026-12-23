@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { buildUserAgent, parseContact } from '../../js/user-agent.js';
 import { resolveGameDayStart } from '../../js/game.js';
@@ -34,6 +35,45 @@ export function parseFlag(value) {
   if (['true', '1', 'yes', 'on'].includes(text)) return true;
   if (['false', '0', 'no', 'off'].includes(text)) return false;
   return null;
+}
+
+const PROXY_RANGES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+const MAX_PROXY_HOPS = 10;
+
+function isProxyAddress(entry) {
+  if (PROXY_RANGES.has(entry)) return true;
+  const [address, prefix, ...rest] = entry.split('/');
+  const version = isIP(address);
+  if (!version || rest.length) return false;
+  return prefix === undefined || (/^\d{1,3}$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128));
+}
+
+/**
+ * TRUST_PROXY: whose X-Forwarded-For counts. Unset or true trusts every entry
+ * (the first one, which a visitor can make up); a number is how many proxies
+ * stand in front of the service; a list names their addresses or ranges; 0 or
+ * false ignores the header. Returns the value for Fastify and a warning.
+ */
+export function parseTrustProxy(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return { value: true, label: 'all', warning: '' };
+  if (/^\d+$/.test(text)) {
+    const hops = Number(text);
+    if (hops === 0) return { value: false, label: 'none', warning: '' };
+    // A function, because Fastify itself treats a plain number as "trust nobody".
+    if (hops <= MAX_PROXY_HOPS) {
+      return { value: (address, index) => index < hops, label: `${hops} ${hops === 1 ? 'hop' : 'hops'}`, warning: '' };
+    }
+  }
+  const flag = parseFlag(text);
+  if (flag !== null) return { value: flag, label: flag ? 'all' : 'none', warning: '' };
+  const entries = text.split(',').map((entry) => entry.trim());
+  if (entries.every(isProxyAddress)) return { value: entries, label: `${entries.length} listed`, warning: '' };
+  return {
+    value: true,
+    label: 'all',
+    warning: `TRUST_PROXY="${text}" is not true/false, a number from 0 to ${MAX_PROXY_HOPS} or a list of addresses; every proxy is trusted`,
+  };
 }
 
 const warnings = [];
@@ -73,6 +113,8 @@ function originEnv(name) {
   return url.origin;
 }
 
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+if (trustProxy.warning) warnings.push(trustProxy.warning);
 const logFormat = resolveLogFormat();
 if (logFormat.warning) warnings.push(logFormat.warning);
 const publicOrigin = originEnv('PUBLIC_ORIGIN');
@@ -163,6 +205,8 @@ export const config = {
   databasePath,
   host: process.env.HOST || '0.0.0.0',
   port: intEnv('PORT', 8787),
+  trustProxy: trustProxy.value,
+  trustProxyLabel: trustProxy.label,
   publicOrigin,
   apiOrigin,
   sessionSecret,

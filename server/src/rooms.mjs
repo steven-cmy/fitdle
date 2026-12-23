@@ -27,7 +27,7 @@ import {
   activityInstance, activitySession, bearerToken, channelKeyOf, discordKeyOf, touchSession,
 } from './activity-login.mjs';
 import { getSessionUser } from './auth.mjs';
-import { getUser, now, statement } from './db.mjs';
+import { getUser, guarded, now, statement } from './db.mjs';
 import { withinLimit } from './limits.mjs';
 import { getRandomTarget, TargetUnavailable } from './targets.mjs';
 import { recordPlays, recordArbitrationRound, recordRoomMatch } from './stats.mjs';
@@ -269,7 +269,7 @@ function persist(room) {
   if (persistClosed || pendingPersists.has(room)) return;
   const timer = setTimeout(() => {
     pendingPersists.delete(room);
-    writeRoom(room);
+    saveRoom(room);
   }, PERSIST_DELAY_MS);
   timer.unref?.();
   pendingPersists.set(room, timer);
@@ -278,7 +278,7 @@ function persist(room) {
 export function flushRooms() {
   for (const [room, timer] of pendingPersists) {
     clearTimeout(timer);
-    writeRoom(room);
+    saveRoom(room);
   }
   pendingPersists.clear();
 }
@@ -306,6 +306,11 @@ export function evictExpiredRooms(at = now()) {
     evicted += 1;
   }
   return evicted;
+}
+
+/** The room plays on when its snapshot fails; its next change tries again. */
+function saveRoom(room) {
+  guarded('room snapshot not written', () => writeRoom(room));
 }
 
 function writeRoom(room) {
@@ -395,17 +400,6 @@ function changed(room) {
   room.expiresAt = now() + config.roomTtlMs;
   persist(room);
   broadcast(room, { t: 'room', room: roomState(room) });
-}
-
-function activeGuessers(room) {
-  const match = room.match;
-  if (!match) return [];
-  return [...room.players.values()].filter((player) => (
-    player.connected
-    && !player.spectator
-    && player.id !== match.dealerId
-    && !match.solved.has(player.id)
-  ));
 }
 
 /** Full names only: clients complete abbreviations before they submit a guess. */
@@ -632,8 +626,9 @@ function settleArbitrationRound(room) {
 }
 
 /**
- * Resolve a guessing phase that nobody can continue: called after a player left
- * for good and after the dealer returned. A short drop keeps the turn open.
+ * Resolve a guessing phase that nobody can continue: called after a guess, after
+ * a player left for good and after the dealer returned. A pilot who dropped is
+ * waited for until the reconnect grace removes them.
  */
 function checkArbitrationProgress(room) {
   const match = room.match;
@@ -649,10 +644,10 @@ function checkArbitrationProgress(room) {
     return true;
   }
   if (match.phase !== 'player' || !match.acceptingGuesses || match.dealerDisconnected) return false;
-  const pending = match.nonDealerIds.filter((id) => (
-    room.players.has(id) && !match.solved.has(id) && !match.guessed.has(id)
+  const pending = [...room.players.values()].some((item) => (
+    !item.spectator && item.id !== match.dealerId && !match.solved.has(item.id) && !match.guessed.has(item.id)
   ));
-  if (pending.length) return false;
+  if (pending) return false;
   advanceArbitrationRound(room);
   return true;
 }
@@ -1517,11 +1512,7 @@ function onMessage(room, player, raw) {
     } else {
       broadcast(room, { t: 'miss', playerId: player.id });
     }
-    if (activeGuessers(room).every((p) => match.guessed.has(p.id))) {
-      advanceArbitrationRound(room);
-    } else {
-      changed(room);
-    }
+    if (!checkArbitrationProgress(room)) changed(room);
     return;
   }
   if (message.t === 'raceGuess') {
@@ -1564,7 +1555,8 @@ function deleteEmptyChannelRoom(room) {
   pendingPersists.delete(room);
   ROOMS.delete(room.code);
   if (CHANNEL_ROOMS.get(room.channelKey) === room.code) CHANNEL_ROOMS.delete(room.channelKey);
-  statement('DELETE FROM rooms WHERE code = ?').run(room.code);
+  // A row that stays behind expires like any other.
+  guarded('room not deleted', () => statement('DELETE FROM rooms WHERE code = ?').run(room.code));
 }
 
 function removePlayer(room, player, reason = 'leave') {
@@ -1892,15 +1884,16 @@ export function registerRoomRoutes(app) {
         reply.code(429).send({ error: 'rate-limited' });
         return;
       }
+      const isListed = (id) => discordKeyOf(id) === session.discordKey;
       let instance;
       try {
-        instance = await activityInstance(session.instanceId);
+        instance = await activityInstance(session.instanceId, isListed);
       } catch {
         reply.code(502).send({ error: 'discord-unavailable' });
         return;
       }
       // Discord, not the page, says who is in the channel.
-      if (!instance || !instance.users.some((id) => discordKeyOf(id) === session.discordKey)) {
+      if (!instance || !instance.users.some(isListed)) {
         reply.code(403).send({ error: 'not-in-instance' });
         return;
       }
