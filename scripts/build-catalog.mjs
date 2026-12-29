@@ -264,43 +264,6 @@ const races = sde.races || {};
 const factions = sde.factions || {};
 const metaGroups = sde.metaGroups || {};
 
-const WEAPON_UPGRADE_GROUP_FAMILIES = [
-  [/^gyrostabilizer$/i, 'projectile'],
-  [/^heat sink$/i, 'energy'],
-  [/^magnetic field stabilizer$/i, 'hybrid'],
-  [/^ballistic control system$/i, 'missile'],
-  [/^drone damage modules$/i, 'drone'],
-  [/^drone tracking modules$/i, 'drone'],
-  [/^tracking enhancer$/i, 'turret'],
-  [/^drone tracking enhancer$/i, 'drone'],
-  [/^missile guidance enhancer$/i, 'missile'],
-  [/^entropic radiation sink$/i, 'disintegrator'],
-  [/^vorton projector upgrade$/i, 'vorton'],
-];
-const WEAPON_GROUP_FAMILIES = [
-  [/^projectile weapon$/i, 'projectile'],
-  [/^energy weapon$/i, 'energy'],
-  [/^hybrid weapon$/i, 'hybrid'],
-  [/^precursor weapon$/i, 'disintegrator'],
-  [/^vorton projector$/i, 'vorton'],
-  // Weapon upgrades do not improve bombs or defender missiles.
-  [/^missile launcher (?!bomb$|defender$)/i, 'missile'],
-];
-function familyFromGroupName(name, patterns) {
-  const text = String(name || '').trim();
-  for (const [pattern, family] of patterns) if (pattern.test(text)) return family;
-  return '';
-}
-const weaponUpgradeGroups = {};
-const weaponGroups = {};
-for (const [id, group] of Object.entries(groupNames)) {
-  const name = localized(group?.names, 'en');
-  const upgrade = familyFromGroupName(name, WEAPON_UPGRADE_GROUP_FAMILIES);
-  if (upgrade) weaponUpgradeGroups[id] = upgrade;
-  const weapon = familyFromGroupName(name, WEAPON_GROUP_FAMILIES);
-  if (weapon) weaponGroups[id] = weapon;
-}
-
 function makeRefs(locale) {
   const groups = {};
   for (const id of usedGroupIDs) {
@@ -493,8 +456,6 @@ const manifest = {
   },
   killPoolGeneratedAt: killPoolSource.generatedAt || null,
   moduleFallbacks,
-  weaponUpgradeGroups,
-  weaponGroups,
   downtimeUtcHour: Math.floor(BUILD_CONFIG.gameDayStartMinutes / 60),
   counts: {
     catalog: catalog.length,

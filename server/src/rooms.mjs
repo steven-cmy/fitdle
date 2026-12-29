@@ -1120,8 +1120,6 @@ async function startArbitration(room, wantedDealerId, current) {
     refsEn,
     mode: 'audit',
     moduleFallbacks: config.manifest?.moduleFallbacks || {},
-    weaponUpgradeGroups: config.manifest?.weaponUpgradeGroups || null,
-    weaponGroups: config.manifest?.weaponGroups || null,
     simulate: async (ship, picked) => ({
       fittedAttrs: await calculateDogmaFit(ship, auditKillmail(picked.killmail, refsEn)),
       baselineAttrs: await calculateDogmaBaseline(ship),

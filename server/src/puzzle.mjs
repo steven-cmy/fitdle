@@ -145,8 +145,6 @@ export async function buildPuzzle({
     fittedAttrs,
     baselineAttrs,
     moduleFallbacks: simulated ? config.manifest?.moduleFallbacks || {} : {},
-    weaponUpgradeGroups: config.manifest?.weaponUpgradeGroups || null,
-    weaponGroups: config.manifest?.weaponGroups || null,
   });
   const plan = buildRevealPlan({
     clues: built.clues,
