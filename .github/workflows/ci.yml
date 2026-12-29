@@ -28,6 +28,8 @@ concurrency:
 env:
   # Static practice build; also the share/OG origin for Pages.
   PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+  # Pages is a copy of the online site; its pages name that one as canonical.
+  CANONICAL_ORIGIN: ${{ github.repository == 'steven-cmy/fitdle' && 'https://fitdle.itworks.cc' || '' }}
 
 jobs:
   # Compares the SDE API release with the deployed Pages manifest and passes

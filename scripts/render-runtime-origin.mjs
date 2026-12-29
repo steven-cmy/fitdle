@@ -27,6 +27,9 @@ export function normalizePublicOrigin(value) {
   return url.origin;
 }
 
+/** Files outside HTML that name the site's own address. */
+const ORIGIN_FILES = new Set(['robots.txt', 'sitemap.xml']);
+
 async function renderDirectory(root, origin) {
   let changed = 0;
   const entries = await fs.promises.readdir(root, { withFileTypes: true });
@@ -34,7 +37,7 @@ async function renderDirectory(root, origin) {
     const full = path.join(root, entry.name);
     if (entry.isDirectory()) {
       changed += await renderDirectory(full, origin);
-    } else if (entry.isFile() && entry.name.endsWith('.html')) {
+    } else if (entry.isFile() && (entry.name.endsWith('.html') || ORIGIN_FILES.has(entry.name))) {
       const html = await fs.promises.readFile(full, 'utf8');
       if (html.includes(ORIGIN_SENTINEL)) {
         await fs.promises.writeFile(full, html.replaceAll(ORIGIN_SENTINEL, origin));
@@ -81,7 +84,7 @@ if (import.meta.url === invokedPath) {
   try {
     const root = path.resolve(import.meta.dirname, '..', 'dist');
     const result = await renderRuntimeOrigin({ root, origin: process.env.PUBLIC_ORIGIN });
-    console.log(`Runtime origin: ${result.origin} (${result.changed} HTML files)`);
+    console.log(`Runtime origin: ${result.origin} (${result.changed} files)`);
     let fallback;
     try {
       const built = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'data', 'manifest.json'), 'utf8'));

@@ -2650,7 +2650,7 @@ function renderChrome() {
   document.documentElement.dataset.gameMode = state.mode;
   document.title = state.appMode === 'online'
     ? `FITDLE — ${t(`gameplay.${state.gameplay}`)}`
-    : `FITDLE — ${t('practice.label')}`;
+    : t('app.title');
   syncFontControls();
 }
 

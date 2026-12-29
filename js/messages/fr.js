@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — Devinez chaque jour un vaisseau d’EVE Online',
   'app.subtitle': 'PEND INSURANCE // ÉVALUATION DES SINISTRES',
   'app.description': 'Évaluation quotidienne des sinistres Pend Insurance. Vérifiez la coque avec le manifeste de l’épave.',
 

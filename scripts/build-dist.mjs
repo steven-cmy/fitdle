@@ -12,6 +12,7 @@ import { loadBuildEnv } from './build-env.mjs';
 import { renderActivityLoginPage } from './activity-login-page.mjs';
 import { LEGAL_PAGES, renderLegalPage } from './legal-pages.mjs';
 import { precompress } from './precompress.mjs';
+import { robotsTxt, sitemapXml, structuredData } from './seo.mjs';
 import { versionAssets } from './version-assets.mjs';
 import { LOCALES, MESSAGES } from '../js/i18n.js';
 
@@ -57,6 +58,8 @@ const SITE_URL = (
   || process.env.CI_PAGES_URL
   || 'http://127.0.0.1:4173'
 ).replace(/\/+$/, '');
+// A copy of another deployment (GitHub Pages) names that one as the original.
+const CANONICAL_URL = ((!ENV.PUBLIC_ORIGIN && process.env.CANONICAL_ORIGIN) || SITE_URL).replace(/\/+$/, '');
 
 const runtimeManifest = JSON.parse(await fsp.readFile(path.join(DATA, 'manifest.json'), 'utf8'));
 // data/manifest.json stays readable; the shipped copy drops its indentation.
@@ -87,14 +90,24 @@ for (const locale of LOCALES) {
 
 const IMAGE_BASE = String(runtimeManifest?.images?.baseUrl || '').replace(/\/+$/, '');
 
-const indexHtml = (await fsp.readFile(path.join(ROOT, 'index.html'), 'utf8'))
+const repoUrl = String(runtimeManifest?.links?.repo || '').replace(/\/+$/, '');
+
+const indexSource = await fsp.readFile(path.join(ROOT, 'index.html'), 'utf8');
+const indexHtml = indexSource
+  .replace('__STRUCTURED_DATA__', () => structuredData(indexSource, { siteUrl: CANONICAL_URL, repoUrl }))
+  .replaceAll('__CANONICAL_URL__', CANONICAL_URL)
   .replaceAll('__SITE_URL__', SITE_URL)
   .replaceAll('__IMAGE_BASE__', IMAGE_BASE);
 await fsp.writeFile(path.join(DIST, 'index.html'), indexHtml);
 
-const repoUrl = String(runtimeManifest?.links?.repo || '').replace(/\/+$/, '');
+// A copy lists nothing itself; its pages point to the original.
+if (CANONICAL_URL === SITE_URL) {
+  await fsp.writeFile(path.join(DIST, 'robots.txt'), robotsTxt(SITE_URL));
+  await fsp.writeFile(path.join(DIST, 'sitemap.xml'), sitemapXml(SITE_URL));
+}
+
 for (const page of LEGAL_PAGES) {
-  const html = renderLegalPage(page, { siteUrl: SITE_URL, issuesUrl: `${repoUrl}/issues` });
+  const html = renderLegalPage(page, { siteUrl: SITE_URL, canonicalUrl: CANONICAL_URL, issuesUrl: `${repoUrl}/issues` });
   await fsp.writeFile(path.join(DIST, `${page}.html`), html);
 }
 

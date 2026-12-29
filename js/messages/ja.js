@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — EVE Online 艦船当てデイリーパズル',
   'app.subtitle': 'ペンド保険会社 // 損害査定',
   'app.description': 'ペンド保険会社のデイリー損害査定。残骸マニフェストと船体を照合します。',
 

@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — EVE Online 일일 함선 맞히기 게임',
   'app.subtitle': '펜드 보험사 // 손해사정',
   'app.description': '펜드 보험사의 일일 손해사정. 잔해 목록과 선체를 대조합니다.',
 

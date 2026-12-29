@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — Daily EVE Online Ship Guessing Game',
   'app.subtitle': 'PEND INSURANCE // CLAIMS ASSESSMENT',
   'app.description': 'A daily Pend Insurance loss-adjustment assessment. Verify the wreck against its fitting manifest.',
 
