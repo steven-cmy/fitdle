@@ -277,12 +277,13 @@ const WEAPON_UPGRADE_GROUP_FAMILIES = [
   [/^vorton projector upgrade$/i, 'vorton'],
 ];
 const WEAPON_GROUP_FAMILIES = [
-  [/projectile turret|autocannon|artillery/i, 'projectile'],
-  [/energy turret|laser|beam|pulse/i, 'energy'],
-  [/hybrid turret|blaster|railgun/i, 'hybrid'],
-  [/missile launcher|rocket|torpedo|launcher/i, 'missile'],
-  [/vorton projector/i, 'vorton'],
-  [/disintegrator/i, 'disintegrator'],
+  [/^projectile weapon$/i, 'projectile'],
+  [/^energy weapon$/i, 'energy'],
+  [/^hybrid weapon$/i, 'hybrid'],
+  [/^precursor weapon$/i, 'disintegrator'],
+  [/^vorton projector$/i, 'vorton'],
+  // Weapon upgrades do not improve bombs or defender missiles.
+  [/^missile launcher (?!bomb$|defender$)/i, 'missile'],
 ];
 function familyFromGroupName(name, patterns) {
   const text = String(name || '').trim();
@@ -384,7 +385,7 @@ const moduleFallbacks = {};
   }
 }
 
-const RULESET_VERSION = 'v60';
+const RULESET_VERSION = 'v61';
 // How often each hull appears in the two practice pools.
 const usageStamp = [normalShipPool, auditKillShipPool].map(poolCounts).join(';');
 const configStamp = [

@@ -693,9 +693,14 @@ and goes on.
   fitted values come from the dogma engine; shield recharge is stored/displayed
   in seconds. Drone bay/bandwidth zero always renders as `0`, not a “No drone
   bay” label.
-- Low-slot weapon upgrades are weighted by the weapon family they improve
-  (projectile/energy/hybrid/missile/drone/disintegrator/turret); matching fitted
-  weapons raise weight from 5.8 to at least 7.4.
+- A low-slot weapon upgrade gives away the weapon it improves, so with a matching
+  fitted weapon it weighs as much as the heaviest one, hull bonuses included, minus
+  `log2(kinds)`: the kinds of weapon (family and size) the same upgrade improves
+  that this hull can fit. Hull-locked weapons (disintegrators, vorton projectors)
+  count as one kind, so their upgrades weigh the same as the weapon; a tracking
+  enhancer covers every turret family. Floors: 8.1 with a matching weapon, 7.75 for drone
+  upgrades on a drone hull, 5.8 otherwise. Weapons are recognized by SDE group id,
+  never by module name: names are localized and would give each language its own weights.
 - Limited modules get a scarcity bonus from how many catalog hulls their
   `fitRestrictions` cover: fewer compatible hulls = higher weight.
 - All fitted modules on Corvettes (group 237) and Zephyr (group 1022) are treated

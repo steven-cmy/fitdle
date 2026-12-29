@@ -2239,6 +2239,45 @@ test('low-slot weapon upgrades are weighted by matching weapon family', () => {
   assert.ok(matched.w >= 7.4);
 });
 
+test('low-slot weapon upgrades weigh as much as the weapon they give away', () => {
+  const locales = ['en', 'zh'].map((lang) => (
+    JSON.parse(fs.readFileSync(new URL(`../data/refs/${lang}.json`, import.meta.url), 'utf8'))
+  ));
+  const moduleID = (name) => Number(Object.entries(locales[0].modules).find(([, module]) => module.name === name)[0]);
+  const weights = (shipID, names, localeRefs, groups = manifest) => {
+    const built = buildClues({
+      ship: catalog.find((entry) => entry.id === shipID), catalog, refs: localeRefs, stats: null,
+      losses: [{
+        killmail_id: 9, zkb: { totalValue: 1000 },
+        victim: { items: names.map(([flag, name]) => ({ flag, item_type_id: moduleID(name), quantity_destroyed: 1 })) },
+      }],
+      dateKey: '2026-11-14', dataVersion: manifest.dataVersion,
+      weaponUpgradeGroups: groups?.weaponUpgradeGroups, weaponGroups: groups?.weaponGroups,
+    });
+    return names.map(([, name]) => built.clues.find((clue) => clue.k === 'equipment' && clue.v.module === moduleID(name)).w);
+  };
+  for (const localeRefs of locales) {
+    // With the generated group lists and with the built-in ones.
+    for (const groups of [manifest, null]) {
+      // Only one kind of disintegrator fits a Leshak: the sink is as good as the
+      // weapon. A tracking enhancer improves every turret and proves less.
+      const [weapon, sink, enhancer] = weights(47271, [
+        [27, 'Supratidal Entropic Disintegrator II'], [11, 'Entropic Radiation Sink II'], [12, 'Tracking Enhancer II'],
+      ], localeRefs, groups);
+      assert.equal(sink, weapon);
+      assert.ok(enhancer < weapon && enhancer >= 8.1, `enhancer ${enhancer}`);
+      // A battleship fits lasers of every size: at least the matching floor.
+      const [, heatSink] = weights(24692, [[27, 'Mega Pulse Laser II'], [11, 'Heat Sink II']], localeRefs, groups);
+      assert.ok(heatSink >= 8.1);
+      // A scan probe launcher is no weapon of the missile upgrades.
+      const [, ballistic] = weights(587, [
+        [27, 'Core Probe Launcher I'], [11, 'Ballistic Control System II'],
+      ], localeRefs, groups);
+      assert.equal(ballistic, 5.8);
+    }
+  }
+});
+
 test('same type fitted and in cargo is exposed as separate lines', () => {
   const losses = [{
     killmail_id: 139532182,
