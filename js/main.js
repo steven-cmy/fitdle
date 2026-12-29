@@ -1860,8 +1860,6 @@ function buildAnswerData() {
     fittedAttrs: usesSimulatedFit() ? state.dogmaAttrs : null,
     baselineAttrs: usesSimulatedFit() ? state.dogmaBaseline : null,
     moduleFallbacks: usesSimulatedFit() ? state.manifest.moduleFallbacks || {} : {},
-    weaponUpgradeGroups: state.manifest.weaponUpgradeGroups || null,
-    weaponGroups: state.manifest.weaponGroups || null,
   });
   const revealSeed = revealBaseSeed();
   const revealPlan = buildRevealPlan({

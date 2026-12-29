@@ -17,8 +17,6 @@ export async function buildDealerRound({
   mode = 'normal',
   simulate = null,
   moduleFallbacks = {},
-  weaponUpgradeGroups = null,
-  weaponGroups = null,
 } = {}) {
   const ship = (catalog || []).find((entry) => Number(entry.id) === Number(target.shipId));
   if (!ship) throw new Error('target hull missing from catalog');
@@ -36,8 +34,6 @@ export async function buildDealerRound({
     fittedAttrs: simulated.fittedAttrs || null,
     baselineAttrs: simulated.baselineAttrs || null,
     moduleFallbacks,
-    weaponUpgradeGroups: weaponUpgradeGroups || manifest?.weaponUpgradeGroups || null,
-    weaponGroups: weaponGroups || manifest?.weaponGroups || null,
   });
   const clues = built.clues.map((clue, index) => {
     const entry = ship.bonusEntries?.[clue.v];

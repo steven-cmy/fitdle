@@ -42,11 +42,11 @@ export const EQUIPMENT_SLOT_ORDER = {
 // are still useful clues, but should never dominate the dossier.
 const COMMON_MODULE_GROUPS = new Set([46, 52, 57, 38, 60, 62, 65]);
 
-// Low-slot weapon upgrades and the weapon family they improve.
 // Hulls with built-in equipment. Their fitted modules are effectively
 // hull-limited even when the module itself has no SDE fit restriction.
 const BUILTIN_EQUIPMENT_GROUPS = new Set([237, 1022]); // Corvette, Zephyr
 
+// Low-slot weapon upgrades and the weapon family they improve.
 const WEAPON_UPGRADE_FAMILIES = new Map([
   [59, 'projectile'],   // Gyrostabilizer
   [205, 'energy'],      // Heat Sink
@@ -60,27 +60,28 @@ const WEAPON_UPGRADE_FAMILIES = new Map([
   [1395, 'missile'],    // Missile Guidance Enhancer
   [4067, 'vorton'],     // Vorton Projector Upgrade
 ]);
+// SDE weapon groups by family. Matched by group id, never by module name: names
+// are localized, so a name match would give each language its own weights.
 const WEAPON_GROUPS = new Map([
-  [4060, 'vorton'],     // Vorton Projector
+  [53, 'energy'],
+  [55, 'projectile'],
+  [74, 'hybrid'],
+  [1986, 'disintegrator'], // Precursor Weapon
+  [4060, 'vorton'],
+  // Launchers whose missiles the upgrades improve (no bombs, defenders, probes).
+  ...[506, 507, 508, 509, 510, 511, 524, 771, 1245, 1673, 1674].map((id) => [id, 'missile']),
 ]);
-const WEAPON_UPGRADE_FALLBACK = WEAPON_UPGRADE_FAMILIES;
-
-function propulsionSizeRank(name) {
-  const text = String(name || '');
-  const numeric = text.match(/\b(\d+(?:\.\d+)?)\s*MN\b/i);
-  if (numeric) return Number(numeric[1]);
-  if (/\b(capital|extra large|x-large|xl)\b/i.test(text)) return 10000;
-  if (/\blarge\b/i.test(text)) return 500;
-  if (/\bmedium\b/i.test(text)) return 50;
-  if (/\bsmall\b/i.test(text)) return 5;
-  if (/\bmicro\b/i.test(text)) return 1;
-  return 0;
-}
+// Tracking enhancers improve every weapon that needs the Gunnery skill.
+const TURRET_FAMILIES = new Set(['energy', 'projectile', 'hybrid', 'disintegrator']);
+// Skills shared by all sizes: Gunnery, Missile Launcher Operation, Vorton Projector Operation.
+const GENERIC_WEAPON_SKILLS = new Set([3300, 3319, 55033]);
 
 export function propulsionPriority(module) {
-  const name = String(module?.name || '');
-  const kind = /microwarpdrive/i.test(name) ? 2 : /afterburner/i.test(name) ? 1 : 0;
-  return [propulsionSizeRank(name), kind, Number(module?.metaLevel || 0)];
+  return [
+    Number(module?.propulsion?.size || 0),
+    module?.propulsion?.mwd ? 1 : 0,
+    Number(module?.metaLevel || 0),
+  ];
 }
 
 /**
@@ -131,17 +132,35 @@ export function buildAuditKillmail(killmail, fallbacks, refs) {
   };
 }
 
-function weaponFamilyOf(module, weaponGroups = null) {
-  const mapped = weaponGroups?.[module?.groupID] || WEAPON_GROUPS.get(Number(module?.groupID));
-  if (mapped) return mapped;
-  const name = String(module?.name || '');
-  if (/disintegrator/i.test(name)) return 'disintegrator';
-  if (/vorton/i.test(name)) return 'vorton';
-  if (/missile|rocket|torpedo|launcher/i.test(name)) return 'missile';
-  if (/autocannon|artillery/i.test(name)) return 'projectile';
-  if (/blaster|railgun/i.test(name)) return 'hybrid';
-  if (/laser|beam|pulse/i.test(name)) return 'energy';
-  return null;
+function weaponFamilyOf(module) {
+  return WEAPON_GROUPS.get(Number(module?.groupID)) || null;
+}
+
+function upgradeImproves(upgrade, family) {
+  return upgrade === 'turret' ? TURRET_FAMILIES.has(family) : upgrade === family;
+}
+
+/**
+ * How many kinds of weapon (family and size, told apart by their skills) an
+ * upgrade improves that this hull can fit. The fitted weapons prove the
+ * hardpoints and, on hulls with a fitting bonus, the power grid.
+ */
+function improvableWeaponKinds(upgrade, ship, refs, fittedPower) {
+  const power = Math.max(Number(ship.attrs?.pg) || 0, fittedPower);
+  const kinds = new Set();
+  for (const module of Object.values(refs.modules || {})) {
+    if (!upgradeImproves(upgrade, weaponFamilyOf(module))) continue;
+    // The basic variants name each kind once; Tech II adds specializations.
+    if (Number(module.metaGroupID || 1) !== 1 || Number(module.power || 0) > power) continue;
+    const fit = module.fitRestrictions;
+    const groups = fit?.shipGroups || [];
+    const types = fit?.shipTypes || [];
+    if ((groups.length || types.length)
+      && !groups.includes(Number(ship.groupID)) && !types.includes(Number(ship.id))) continue;
+    const skills = (module.requiredSkills || []).filter((id) => !GENERIC_WEAPON_SKILLS.has(id));
+    if (skills.length) kinds.add(skills.sort((a, b) => a - b).join('+'));
+  }
+  return Math.max(1, kinds.size);
 }
 
 function clamp(value, lo, hi) {
@@ -327,16 +346,17 @@ export function moduleFitSize(module, catalog) {
   return 0;
 }
 
-function moduleSizeRank(name) {
-  const text = String(name || '');
-  if (/\b(capital|extra large|x-large|xl)\b/i.test(text)) return 7;
-  if (/\blarge\b/i.test(text)) return 2.2;
-  if (/\bmedium\b/i.test(text)) return 0.8;
-  return 0;
+// Added weight by module size: medium, large, capital and X-Large.
+const MODULE_SIZE_WEIGHTS = { 2: 0.8, 3: 2.2, 4: 7 };
+
+function moduleSizeRank(module) {
+  return MODULE_SIZE_WEIGHTS[module?.size] || 0;
 }
 
 const MICRO_JUMP_GROUPS = new Set([1189, 4769]);
 const PLEX_TYPES = new Set([29668, 44992]);
+// Excavator, Pluto and mutated mining drones.
+const SPECIAL_MINING_DRONES = new Set([41030, 43681, 90614, 90621, 90622, 93143, 93145]);
 
 const DAMAGE_CONTROL_GROUP = 60;
 const HIGH_END_META_GROUP = 4;
@@ -425,8 +445,7 @@ function isDamageControl(module) {
 }
 
 function isAssaultDamageControl(module) {
-  return module?.assaultDamageControl === true
-    || /assault damage control/i.test(module?.name || '');
+  return module?.assaultDamageControl === true;
 }
 
 function isResistGear(module) {
@@ -519,7 +538,7 @@ function restrictionBreadth(module, catalog) {
 
 function equipmentRestriction(module) {
   // Micro Jump Drives fit several ship classes: limited, not unique.
-  if (MICRO_JUMP_GROUPS.has(module?.groupID) || /micro jump drive/i.test(module?.name || '')) return 'limited';
+  if (MICRO_JUMP_GROUPS.has(module?.groupID)) return 'limited';
   const restrictions = module?.fitRestrictions;
   if (!restrictions) return null;
   const groups = [...new Set(restrictions.shipGroups || [])].filter(Boolean);
@@ -538,7 +557,7 @@ function restrictedEquipmentWeight(module, catalog, forceLimited = false) {
   if (restriction !== 'limited' && !forceLimited) return 0;
   const breadth = restrictionBreadth(module, catalog);
   const scarcity = 1 - Math.log2(1 + breadth) / Math.log2(1 + Math.max(1, catalog.length));
-  return clamp(8.2 + 1.6 * scarcity + moduleSizeRank(module?.name) * 0.2, 8.2, 9.8);
+  return clamp(8.2 + 1.6 * scarcity + moduleSizeRank(module) * 0.2, 8.2, 9.8);
 }
 
 export function getEquipment(losses, refs = null) {
@@ -905,8 +924,6 @@ export function buildClues({
   fittedAttrs = null,
   baselineAttrs = null,
   moduleFallbacks = {},
-  weaponUpgradeGroups = null,
-  weaponGroups = null,
 }) {
   const { equipment, fittedKills } = parseFittings(losses, refs);
   const auditFallbacks = mode === 'audit' ? selectAuditFallbacks(equipment, refs, moduleFallbacks) : new Map();
@@ -932,15 +949,10 @@ export function buildClues({
 
   const equipmentClues = [];
   const highWeapons = [];
-  const weaponCounts = new Map();
-  for (const item of equipment) {
-    if (item.slot !== 'high') continue;
-    const family = weaponFamilyOf(refs.modules?.[item.module], weaponGroups);
-    if (family) weaponCounts.set(family, (weaponCounts.get(family) || 0) + 1);
-  }
-  const turretCount = (weaponCounts.get('energy') || 0)
-    + (weaponCounts.get('hybrid') || 0)
-    + (weaponCounts.get('projectile') || 0);
+  const fittedFamilies = equipment
+    .filter((item) => item.slot === 'high')
+    .map((item) => weaponFamilyOf(refs.modules?.[item.module]));
+  const upgradeClues = [];
   const droneBoat = equipment.some((item) => item.slot === 'drone')
     || Number(ship.attrs?.drones?.bandwidth) > 0
     || Number(ship.attrs?.drones?.capacity) > 0;
@@ -948,8 +960,7 @@ export function buildClues({
     const module = refs.modules?.[item.module];
     const isCharge = !module || Number(module.categoryID) === 8;
     const isFighter = Number(module?.categoryID) === 87;
-    const isMiningSpecial = Number(module?.categoryID) === 18
-      && /excavator|pluto|mutated.*mining drone/i.test(module?.name || '');
+    const isMiningSpecial = SPECIAL_MINING_DRONES.has(Number(item.module));
     let restriction = equipmentRestriction(module);
     // Fighters fit every carrier/supercarrier family, but no other hull class:
     // limited. Specialized capital mining drones are Rorqual-only: unique.
@@ -964,14 +975,14 @@ export function buildClues({
     if (restriction) tags.push(restriction);
     if (meta === 5) tags.push('officer');
     if (meta === 15) tags.push('audit');
-    if (item.slot === 'cargo' && (PLEX_TYPES.has(Number(item.module)) || /plex|pilot'?s license/i.test(module?.name || ''))) {
+    if (item.slot === 'cargo' && PLEX_TYPES.has(Number(item.module))) {
       tags.push('plex');
     }
     if (mode === 'audit' && Number(module?.groupID) === 330) tags.push('cloak');
     let weight = restriction === 'unique' ? 10 : restriction === 'limited' ? 8.2 : common ? 1.2 : 3.0;
     if (!restriction) {
       weight += item.slot === 'rig' ? 0.3 : item.slot === 'subsystem' ? 0.45 : 0;
-      weight += moduleSizeRank(module?.name);
+      weight += moduleSizeRank(module);
       weight -= Math.min(common ? 0.4 : 1.2, item.rate * (common ? 0.4 : 1.2));
       weight = clamp(weight, 1, 7.8);
     } else if (restriction === 'limited') {
@@ -986,23 +997,23 @@ export function buildClues({
     }
     // Rigs narrow the hull class strongly; capital/XL rigs are near-unique.
     if (item.slot === 'rig') {
-      weight = Math.max(weight, 8.5 + Math.min(1.5, moduleSizeRank(module?.name)));
+      weight = Math.max(weight, 8.5 + Math.min(1.5, moduleSizeRank(module)));
     }
     // Jump fuel only exists on capital hulls; actual fighters are handled below.
     if (item.slot === 'fuelBay') weight = Math.max(weight, 10);
     if (isFighter) weight = Math.max(weight, module?.groupID === 1653 ? 10.8 : 10.4);
     if (isMiningSpecial) weight = Math.max(weight, 10.8);
     // Low-slot weapon upgrades narrow the weapon family (and therefore hull).
+    let weaponUpgrade = null;
     if (item.slot === 'low') {
-      const upgrade = weaponUpgradeGroups?.[module?.groupID]
-        || WEAPON_UPGRADE_FALLBACK.get(Number(module?.groupID));
+      const upgrade = WEAPON_UPGRADE_FAMILIES.get(Number(module?.groupID));
       if (upgrade) {
-        const count = upgrade === 'turret'
-          ? turretCount
-          : upgrade === 'drone'
-            ? (droneBoat ? 1 : 0)
-            : (weaponCounts.get(upgrade) || 0);
-        weight = Math.max(weight, count > 0 ? 7.4 + Math.min(1.4, count * 0.35) : 5.8);
+        weaponUpgrade = upgrade;
+        const matched = upgrade === 'drone'
+          ? droneBoat
+          : fittedFamilies.some((family) => upgradeImproves(upgrade, family));
+        const floor = upgrade === 'drone' ? 7.75 : 8.1;
+        weight = Math.max(weight, matched ? floor : 5.8);
       }
     }
     if (mode === 'audit' && restriction === 'unique') weight = Math.max(weight, 10);
@@ -1026,6 +1037,7 @@ export function buildClues({
       calcModule: item.slot === 'cargo' ? null : (auditFallbacks.get(item.module) || null),
     };
     equipmentClues.push(clue);
+    if (weaponUpgrade) upgradeClues.push({ clue, upgrade: weaponUpgrade });
     if (item.slot === 'high' && !isCharge && Array.isArray(module?.chargeGroups) && module.chargeGroups.length) {
       highWeapons.push(clue);
     }
@@ -1132,8 +1144,6 @@ export function buildClues({
         if (Number.isFinite(entry.bonus)) stat.values.add(Number(entry.bonus));
       }
     }
-    const raceNames = Object.values(refs.races || {}).map((name) => String(name).toLowerCase()).filter(Boolean);
-    const groupNames = Object.values(refs.groups || {}).map((name) => String(name).toLowerCase()).filter(Boolean);
     for (let i = 0; i < bonusEntries.length; i++) {
       const entry = bonusEntries[i];
       const stat = bonusStats.get(entry.termKey);
@@ -1149,9 +1159,6 @@ export function buildClues({
           1,
         )
         : 0;
-      const skillName = String(entry.skill?.[refs.lang] || entry.skill?.en || '').toLowerCase();
-      const termText = String(entry.text?.[refs.lang] || entry.text?.en || '').toLowerCase();
-      const targetNames = [...raceNames, ...groupNames].filter((name) => name.length >= 3);
       let restrictionBoost = 0;
       let equipmentUnique = false;
       let equipmentLimited = false;
@@ -1184,11 +1191,11 @@ export function buildClues({
           restrictionBoost = Math.max(restrictionBoost, 1.0);
         }
       }
+      // A skill bonus always belongs to the hull's own race or class skill.
       const targetsHull = entry.section === 'role'
         || equipmentUnique
         || equipmentLimited
-        || (skillName && targetNames.some((name) => skillName.includes(name)))
-        || (termText && targetNames.some((name) => termText.includes(name)));
+        || Number(entry.skillID) > 0;
       const termRarity = clamp(1 - Math.log2(termCount) / Math.log2(32), 0, 1);
       const exactShare = exactCount > 1
         ? clamp(Math.log2(exactCount) / Math.log2(termCount + 1), 0, 1)
@@ -1296,6 +1303,19 @@ export function buildClues({
       if (!compatible.length) continue;
       clue.w = round(Math.max(clue.w, ...compatible.map((fitted) => fitted.w)), 1);
     }
+  }
+
+  // A weapon upgrade gives away the weapon it improves, so it weighs as much as
+  // that weapon, hull bonuses included. When the hull could fit several kinds of
+  // weapon the same upgrade improves, it proves less: each doubling costs a point.
+  for (const { clue, upgrade } of upgradeClues) {
+    const improved = equipmentClues.filter((entry) => entry.v.slot === 'high'
+      && upgradeImproves(upgrade, weaponFamilyOf(refs.modules?.[entry.v.module])));
+    if (!improved.length) continue;
+    const fittedPower = Math.max(...improved.map((entry) => Number(refs.modules[entry.v.module].power) || 0));
+    const kinds = improvableWeaponKinds(upgrade, ship, refs, fittedPower);
+    const inherited = Math.max(...improved.map((entry) => entry.w)) - Math.log2(kinds);
+    clue.w = round(clamp(Math.max(clue.w, inherited), 1, 10), 1);
   }
 
   for (const clue of clues) {

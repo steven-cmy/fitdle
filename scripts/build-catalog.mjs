@@ -15,6 +15,7 @@ import { loadBuildConfig, loadBuildEnv } from './build-env.mjs';
 import { practicePools } from './practice-pools.mjs';
 import { fetchLatestRelease, sdeBase } from './sde-api.mjs';
 import { getZkillVersion } from './zkill-version.mjs';
+import { sizeFromName } from './module-traits.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ENV = loadBuildEnv(ROOT);
@@ -37,7 +38,7 @@ if (!fs.existsSync(SDE_FILE)) {
   throw new Error('Missing .cache/normalized.json. Run `node scripts/prepare-sde.mjs` first.');
 }
 const sde = JSON.parse(fs.readFileSync(SDE_FILE, 'utf8'));
-if (sde.normalizedVersion !== 3) {
+if (sde.normalizedVersion !== 5) {
   throw new Error(`Unsupported normalized SDE version ${sde.normalizedVersion}; run npm run update:sde`);
 }
 const sdeMetaFile = path.join(ROOT, '.cache', 'sde-meta.json');
@@ -263,42 +264,6 @@ const races = sde.races || {};
 const factions = sde.factions || {};
 const metaGroups = sde.metaGroups || {};
 
-const WEAPON_UPGRADE_GROUP_FAMILIES = [
-  [/^gyrostabilizer$/i, 'projectile'],
-  [/^heat sink$/i, 'energy'],
-  [/^magnetic field stabilizer$/i, 'hybrid'],
-  [/^ballistic control system$/i, 'missile'],
-  [/^drone damage modules$/i, 'drone'],
-  [/^drone tracking modules$/i, 'drone'],
-  [/^tracking enhancer$/i, 'turret'],
-  [/^drone tracking enhancer$/i, 'drone'],
-  [/^missile guidance enhancer$/i, 'missile'],
-  [/^entropic radiation sink$/i, 'disintegrator'],
-  [/^vorton projector upgrade$/i, 'vorton'],
-];
-const WEAPON_GROUP_FAMILIES = [
-  [/projectile turret|autocannon|artillery/i, 'projectile'],
-  [/energy turret|laser|beam|pulse/i, 'energy'],
-  [/hybrid turret|blaster|railgun/i, 'hybrid'],
-  [/missile launcher|rocket|torpedo|launcher/i, 'missile'],
-  [/vorton projector/i, 'vorton'],
-  [/disintegrator/i, 'disintegrator'],
-];
-function familyFromGroupName(name, patterns) {
-  const text = String(name || '').trim();
-  for (const [pattern, family] of patterns) if (pattern.test(text)) return family;
-  return '';
-}
-const weaponUpgradeGroups = {};
-const weaponGroups = {};
-for (const [id, group] of Object.entries(groupNames)) {
-  const name = localized(group?.names, 'en');
-  const upgrade = familyFromGroupName(name, WEAPON_UPGRADE_GROUP_FAMILIES);
-  if (upgrade) weaponUpgradeGroups[id] = upgrade;
-  const weapon = familyFromGroupName(name, WEAPON_GROUP_FAMILIES);
-  if (weapon) weaponGroups[id] = weapon;
-}
-
 function makeRefs(locale) {
   const groups = {};
   for (const id of usedGroupIDs) {
@@ -320,6 +285,8 @@ function makeRefs(locale) {
       metaLevel: module.metaLevel ?? null,
       resistLayers: module.resistLayers || null,
       assaultDamageControl: module.assaultDamageControl === true,
+      ...(module.size ? { size: module.size } : {}),
+      ...(module.propulsion ? { propulsion: module.propulsion } : {}),
     };
   }
   const raceMap = {};
@@ -346,45 +313,33 @@ const searchAliases = {
     .map((id) => [id, searchNameList(factions[id])])),
 };
 
-function moduleSizeKey(name) {
-  const match = String(name || '').match(/\b(X-Large|Small|Medium|Large|Capital|\d+MN|\d+mm|Micro|Heavy|Light)\b/i);
-  return match ? match[1].toLowerCase() : '';
-}
-
+// Stand-ins of mutated modules by meta tier: the modules they are made from,
+// as the SDE's mutaplasmid table lists them.
 const moduleFallbacks = {};
 {
-  const buckets = new Map();
-  const tiers = ['deadspace', 'officer', 'faction', 't2', 'highMeta', 't1'];
-  const tierOf = (meta) => {
-    if (meta === 6) return 'deadspace';
-    if (meta === 5) return 'officer';
-    if (meta === 4) return 'faction';
-    if (meta === 2) return 't2';
-    if (meta === 3) return 'highMeta';
-    if (meta === 1) return 't1';
-    return null;
-  };
-  for (const module of moduleTypes) {
-    const key = `${module.groupID}|${moduleSizeKey(module.names?.en || '')}`;
-    if (!buckets.has(key)) buckets.set(key, Object.fromEntries(tiers.map((tier) => [tier, []])));
-    const tier = tierOf(Number(module.metaGroupID || 0));
-    if (tier) buckets.get(key)[tier].push(module.id);
-  }
+  const tierNames = { 6: 'deadspace', 5: 'officer', 4: 'faction', 2: 't2', 3: 'highMeta', 1: 't1' };
+  const moduleByID = new Map(moduleTypes.map((module) => [module.id, module]));
   for (const module of moduleTypes) {
     if (Number(module.metaGroupID || 0) !== 15) continue;
-    const key = `${module.groupID}|${moduleSizeKey(module.names?.en || '')}`;
-    const bucket = buckets.get(key);
-    if (!bucket) continue;
     const entry = {};
-    for (const tier of tiers) {
-      const candidates = bucket[tier].filter((representative) => representative !== module.id);
-      if (candidates.length) entry[tier] = candidates;
+    for (const id of sde.mutationSources[module.id] || []) {
+      const source = moduleByID.get(id);
+      if (!source || source.groupID !== module.groupID) continue;
+      // Basic ancillary modules have no meta group.
+      const tier = tierNames[Number(source.metaGroupID || 1)];
+      if (tier) (entry[tier] ||= []).push(id);
     }
     if (Object.keys(entry).length) moduleFallbacks[module.id] = entry;
+    else console.warn(`Mutated module ${module.id} has no source modules in the SDE`);
   }
 }
 
-const RULESET_VERSION = 'v60';
+const unsized = moduleTypes.filter((module) => sizeFromName(module) && !module.size);
+if (unsized.length) {
+  console.warn(`Module size unknown, add to scripts/module-traits.mjs: ${unsized.map((module) => module.id).join(', ')}`);
+}
+
+const RULESET_VERSION = 'v63';
 // How often each hull appears in the two practice pools.
 const usageStamp = [normalShipPool, auditKillShipPool].map(poolCounts).join(';');
 const configStamp = [
@@ -484,8 +439,6 @@ const manifest = {
   },
   killPoolGeneratedAt: killPoolSource.generatedAt || null,
   moduleFallbacks,
-  weaponUpgradeGroups,
-  weaponGroups,
   downtimeUtcHour: Math.floor(BUILD_CONFIG.gameDayStartMinutes / 60),
   counts: {
     catalog: catalog.length,

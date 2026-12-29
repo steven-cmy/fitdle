@@ -693,9 +693,14 @@ and goes on.
   fitted values come from the dogma engine; shield recharge is stored/displayed
   in seconds. Drone bay/bandwidth zero always renders as `0`, not a “No drone
   bay” label.
-- Low-slot weapon upgrades are weighted by the weapon family they improve
-  (projectile/energy/hybrid/missile/drone/disintegrator/turret); matching fitted
-  weapons raise weight from 5.8 to at least 7.4.
+- A low-slot weapon upgrade gives away the weapon it improves, so with a matching
+  fitted weapon it weighs as much as the heaviest one, hull bonuses included, minus
+  `log2(kinds)`: the kinds of weapon (family and size) the same upgrade improves
+  that this hull can fit. Hull-locked weapons (disintegrators, vorton projectors)
+  count as one kind, so their upgrades weigh the same as the weapon; a tracking
+  enhancer covers every turret family. Floors: 8.1 with a matching weapon, 7.75 for drone
+  upgrades on a drone hull, 5.8 otherwise. Weapons are recognized by SDE group id,
+  never by module name: names are localized and would give each language its own weights.
 - Limited modules get a scarcity bonus from how many catalog hulls their
   `fitRestrictions` cover: fewer compatible hulls = higher weight.
 - All fitted modules on Corvettes (group 237) and Zephyr (group 1022) are treated
@@ -705,6 +710,11 @@ and goes on.
 - Rigs weigh at least 8.5; large/capital rigs reach 10.
 - All equipment weights are clamped to 1..10, matching the x/10 UI.
 - Equipment size adds weight: Capital/XL +7, Large +2.2, Medium +0.8.
+- Weights never depend on names: names are localized, so matching them gives each
+  language its own weights. Recognize equipment by type, group and market group ID,
+  dogma attribute or effect. `scripts/module-traits.mjs` derives size, propulsion
+  class and Assault Damage Controls while preparing the SDE; the catalog build warns
+  when a new SDE brings a sized module its tables do not know.
 - Ship bonuses use structured SDE entries: section (role/types), skill type ID,
   importance, numeric bonus, unit ID, localized text, canonical term key, and
   exact term+value key. Never identify a bonus by array index or `importance`
@@ -714,7 +724,7 @@ and goes on.
   the value is shared too, lower it further. Distinct values add weight by their
   normalized spread. A unique term is weight 10 and tagged `unique` like
   equipment. Role bonuses are always `limited`; skill bonuses that target a
-  race/class are also `limited`. All `limited` bonuses get a weight increase,
+  race/class (every bonus with a hull skill ID) are also `limited`. All `limited` bonuses get a weight increase,
   and role bonuses have a higher floor.
 - Equipment restriction markers describe the SDE restriction shape, not hull
   count: one `shipGroups` entry or one `shipTypes` entry → `unique`; multiple
@@ -766,8 +776,8 @@ and goes on.
 - Multiple equipment markers are supported: limited, unique, officer (meta 5),
   audit (meta 15), and cargo-only PLEX easter egg. Each marker has a localized
   `title`/`aria-label` hint.
-- Audit fallback is always a same-group/same-size representative of the audit
-  module itself. It first picks the highest **meta group** present in the same
+- Audit fallback is always one of the modules the audit module can be made from,
+  taken from the SDE table `dynamicItemAttributes` (never from names or sizes). It first picks the highest **meta group** present in the same
   slot, then the candidate with the closest **meta level** (attribute 633).
   - Single hierarchy: officer → deadspace → faction → T2 → highMeta → T1.
   - Never use a tier higher than the slot's highest meta group; walk that one
@@ -776,7 +786,7 @@ and goes on.
   - Example: X-Type armor hardener meta 16 in low → X-Type repairer meta 16.
   - Example: Entropic Radiation Sink has no deadspace variant → faction Veles
     (meta 8), not officer Zorya.
-  - The manifest stores all same-group candidates per tier, not only one.
+  - The manifest stores all of these source modules per tier, not only one.
   - It must never substitute an unrelated module line (e.g. armor repairer into ballistic).
 - Before `calculateDogmaFit`, audit fit items are cloned and their type IDs are
   replaced by those tier representatives (cargo untouched). The UI/equipment
@@ -1287,7 +1297,7 @@ test reads `dist/`.
 - `sde-check` compares the SDE API latest `release`/`buildNumber` with deployed
   `data/manifest.json`; writes `.cache/sde-check.env`.
 - The build job compares the latest SDE release with its cached `sde-meta.json`
-  and skips `prepare:sde` when they match and normalized schema version 3 is
+  and skips `prepare:sde` when they match and normalized schema version 5 is
   cached; a schema/SDE change or `FORCE_SDE=1` downloads the SDE again.
 - Build caches (via `actions/cache`, a new key per run) `.cache/normalized.json`, `.cache/killpool.json`,
   `.cache/sde-meta.json`, `.cache/ship-usage.json`, `.cache/zkill-version.json`

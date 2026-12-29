@@ -13,6 +13,9 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
 import { loadBuildEnv } from './build-env.mjs';
+import {
+  ARMOR_RESIST_GROUPS, isAssaultDamageControl, modulePropulsion, moduleSize, SHIELD_RESIST_GROUPS,
+} from './module-traits.mjs';
 import { fetchLatestRelease, downloadRelease, sdeBase, SDE_TABLES } from './sde-api.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -27,7 +30,7 @@ const LOCALES = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
 const SHIP_CATEGORY = 6;
 const MODULE_CATEGORIES = new Set([7, 18, 22, 32, 87]);
 const SIMULATION_ATTRIBUTE_IDS = new Set([4, 20, 554, 796, 983, 1076]);
-const NORMALIZED_VERSION = 3;
+const NORMALIZED_VERSION = 5;
 const REQUIRED = SDE_TABLES.map((table) => `${table}.jsonl`);
 const REFRESH = process.argv.includes('--refresh');
 let SDE = CACHE;
@@ -237,6 +240,8 @@ async function main() {
   const moduleCpu = new Map();
   const moduleSimulationAttrs = new Map();
   const assaultDamageControls = new Set();
+  const moduleSizes = new Map();
+  const modulePropulsions = new Map();
   await stream('typeDogma.jsonl', (o) => {
     const typeID = recordId(o, 'typeID');
     const t = types.get(typeID);
@@ -248,9 +253,8 @@ async function main() {
     const requiredSkills = [];
     const resistLayers = { shield: false, armor: false, structure: false };
     const simulationAttrs = {};
-    const groupName = String(groups.get(t.groupID)?.names?.en || '');
-    const shieldGroup = /shield/i.test(groupName);
-    const armorGroup = /armor/i.test(groupName);
+    const shieldGroup = SHIELD_RESIST_GROUPS.has(t.groupID);
+    const armorGroup = ARMOR_RESIST_GROUPS.has(t.groupID);
     let metaLevel = null;
     let power = null;
     let cpu = null;
@@ -313,9 +317,14 @@ async function main() {
     if (t.categoryID === 7 && Object.values(resistLayers).some(Boolean)) {
       moduleResistLayers.set(typeID, resistLayers);
     }
-    if (t.categoryID === 7 && /assault damage control/i.test(t.names?.en || '')) {
+    if (t.categoryID === 7 && isAssaultDamageControl(o.dogmaEffects)) {
       assaultDamageControls.add(typeID);
     }
+    const values = Object.fromEntries((o.dogmaAttributes || []).map((a) => [a.attributeID, a.value]));
+    const size = moduleSize(t, values);
+    if (size) moduleSizes.set(typeID, size);
+    const propulsion = modulePropulsion(t, values);
+    if (propulsion) modulePropulsions.set(typeID, propulsion);
   });
 
   console.log('Loading ship bonuses...');
@@ -471,8 +480,23 @@ async function main() {
       simulationAttributes: moduleSimulationAttrs.get(t.id) || null,
       resistLayers: moduleResistLayers.get(t.id) || null,
       assaultDamageControl: assaultDamageControls.has(t.id),
+      // Types without dogma are still sized by their type or market group.
+      size: moduleSizes.get(t.id) ?? moduleSize(t),
+      propulsion: modulePropulsions.get(t.id) ?? modulePropulsion(t),
     });
   }
+
+  // Which modules a mutaplasmid turns into each mutated module.
+  const publishedModules = new Set(moduleTypes.map((t) => t.id));
+  const mutationSources = {};
+  await stream('dynamicItemAttributes.jsonl', (o) => {
+    for (const { applicableTypes, resultingType } of o.inputOutputMapping || []) {
+      if (!publishedModules.has(resultingType)) continue;
+      const sources = new Set(mutationSources[resultingType] || []);
+      for (const id of applicableTypes || []) if (publishedModules.has(id)) sources.add(id);
+      mutationSources[resultingType] = [...sources].sort((a, b) => a - b);
+    }
+  });
 
   const usedGroupIDs = new Set([
     ...shipPayload.map((s) => s.groupID),
@@ -494,6 +518,7 @@ async function main() {
     locales: LOCALES,
     ships: shipPayload,
     moduleTypes,
+    mutationSources,
     groups: Object.fromEntries([...usedGroupIDs].map((id) => [id, groups.get(id)]).filter(([, v]) => v)),
     races: Object.fromEntries([...usedRaceIDs].map((id) => [id, races.get(id)]).filter(([, v]) => v)),
     factions: Object.fromEntries([...usedFactionIDs].map((id) => [id, factions.get(id)]).filter(([, v]) => v)),

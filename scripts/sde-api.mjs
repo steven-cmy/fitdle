@@ -16,6 +16,7 @@ export const SDE_TABLES = Object.freeze([
   'types',
   'typeDogma',
   'typeBonus',
+  'dynamicItemAttributes',
 ]);
 
 export function sdeBase(value = process.env.EVE_SDE_BASE) {

@@ -1608,7 +1608,7 @@ test('API caching and builder cache policies are wired', () => {
   assert.match(main, /data\/module-fallback\.json/);
   const ci = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(ci, /normalizedVersion/);
-  assert.match(ci, /!= "3"/);
+  assert.match(ci, /!= "5"/);
   assert.match(ci, /fitdle-build-v6/);
 });
 
@@ -1792,9 +1792,9 @@ test('zkillboard usage rank falls back to last place and kill value uses the tar
 
 test('shared audit killmail keeps one propulsion module and drops the cloak', () => {
   const modules = {
-    41249: { name: '50000MN Microwarpdrive I', groupID: 46, metaLevel: 0 },
-    12084: { name: '500MN Microwarpdrive II', groupID: 46, metaLevel: 5 },
-    41236: { name: '10000MN Afterburner I', groupID: 46, metaLevel: 0 },
+    41249: { name: '50000MN Microwarpdrive I', groupID: 46, metaLevel: 0, propulsion: { size: 4, mwd: true } },
+    12084: { name: '500MN Microwarpdrive II', groupID: 46, metaLevel: 5, propulsion: { size: 3, mwd: true } },
+    41236: { name: '10000MN Afterburner I', groupID: 46, metaLevel: 0, propulsion: { size: 4, mwd: false } },
     11577: { name: 'Improved Cloaking Device II', groupID: 330, metaLevel: 5 },
     15812: { name: 'Republic Fleet Overdrive Injector', groupID: 98, metaLevel: 8 },
   };
@@ -2239,6 +2239,78 @@ test('low-slot weapon upgrades are weighted by matching weapon family', () => {
   assert.ok(matched.w >= 7.4);
 });
 
+test('low-slot weapon upgrades weigh as much as the weapon they give away', () => {
+  const locales = ['en', 'zh'].map((lang) => (
+    JSON.parse(fs.readFileSync(new URL(`../data/refs/${lang}.json`, import.meta.url), 'utf8'))
+  ));
+  const moduleID = (name) => Number(Object.entries(locales[0].modules).find(([, module]) => module.name === name)[0]);
+  const weights = (shipID, names, localeRefs) => {
+    const built = buildClues({
+      ship: catalog.find((entry) => entry.id === shipID), catalog, refs: localeRefs, stats: null,
+      losses: [{
+        killmail_id: 9, zkb: { totalValue: 1000 },
+        victim: { items: names.map(([flag, name]) => ({ flag, item_type_id: moduleID(name), quantity_destroyed: 1 })) },
+      }],
+      dateKey: '2026-11-14', dataVersion: manifest.dataVersion,
+    });
+    return names.map(([, name]) => built.clues.find((clue) => clue.k === 'equipment' && clue.v.module === moduleID(name)).w);
+  };
+  for (const localeRefs of locales) {
+    // Only one kind of disintegrator fits a Leshak: the sink is as good as the
+    // weapon. A tracking enhancer improves every turret and proves less.
+    const [weapon, sink, enhancer] = weights(47271, [
+      [27, 'Supratidal Entropic Disintegrator II'], [11, 'Entropic Radiation Sink II'], [12, 'Tracking Enhancer II'],
+    ], localeRefs);
+    assert.equal(sink, weapon);
+    assert.ok(enhancer < weapon && enhancer >= 8.1, `enhancer ${enhancer}`);
+    // A battleship fits lasers of every size: at least the matching floor.
+    const [, heatSink] = weights(24692, [[27, 'Mega Pulse Laser II'], [11, 'Heat Sink II']], localeRefs);
+    assert.ok(heatSink >= 8.1);
+    // A scan probe launcher is no weapon of the missile upgrades.
+    const [, ballistic] = weights(587, [
+      [27, 'Core Probe Launcher I'], [11, 'Ballistic Control System II'],
+    ], localeRefs);
+    assert.equal(ballistic, 5.8);
+  }
+});
+
+test('clue weights are the same in every interface language', () => {
+  const locales = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'].map((lang) => (
+    JSON.parse(fs.readFileSync(new URL(`../data/refs/${lang}.json`, import.meta.url), 'utf8'))
+  ));
+  const everyModule = Object.keys(locales[0].modules).map(Number);
+  // Every module at once, fitted and as cargo, on a frigate, a marauder and a carrier.
+  for (const shipID of [587, 28661, 23757]) {
+    const ship = catalog.find((entry) => entry.id === shipID);
+    for (const mode of ['normal', 'audit']) {
+      const weights = locales.map((localeRefs) => buildClues({
+        ship, catalog, refs: localeRefs, stats: null,
+        losses: [{
+          killmail_id: 9, zkb: { totalValue: 1000 },
+          victim: {
+            items: everyModule.flatMap((id) => [27, 12, 92, 5].map((flag) => (
+              { flag, item_type_id: id, quantity_destroyed: 1 }
+            ))),
+          },
+        }],
+        dateKey: '2026-11-14', dataVersion: manifest.dataVersion, mode,
+      }).clues.map((clue) => `${clue.k}:${clue.v?.slot || ''}:${clue.v?.module || JSON.stringify(clue.v)}=${clue.w}/${clue.tags || ''}`).sort());
+      for (const other of weights.slice(1)) assert.deepEqual(other, weights[0]);
+    }
+  }
+});
+
+test('module traits come from SDE ids and attributes', () => {
+  const { modules } = refs;
+  assert.deepEqual([3841, 3831, 40357, 10842].map((id) => modules[id].size), [3, 2, 4, 4]);
+  assert.equal(modules[2048].size, undefined);
+  // 5MN microwarpdrive and 1MN afterburner belong to the same hull size.
+  assert.deepEqual(modules[434].propulsion, { size: 1, mwd: true });
+  assert.deepEqual(modules[439].propulsion, { size: 1, mwd: false });
+  assert.equal(modules[52230].assaultDamageControl, true);
+  assert.equal(modules[40714].assaultDamageControl, false);
+});
+
 test('same type fitted and in cargo is exposed as separate lines', () => {
   const losses = [{
     killmail_id: 139532182,
@@ -2467,6 +2539,22 @@ test('audit fallback picks the nearest meta of the same module variant', () => {
     { module: 18973, slot: 'low' },
   ], refs, manifest.moduleFallbacks);
   assert.equal(entropicFallbacks.get(49734), 52244);
+});
+
+test('mutated modules are stood in for only by modules they can be made from', () => {
+  const sources = (id) => Object.values(manifest.moduleFallbacks[id] || {}).flat();
+  const assault = (id) => refs.modules[id].assaultDamageControl;
+  // Assault and ordinary damage controls share a group but not their resists.
+  assert.ok(sources(52230).length && sources(52230).every(assault));
+  assert.ok(sources(52227).length && !sources(52227).some(assault));
+  // Armor plates name their thickness, not the size of the mutated plate.
+  for (const id of [47812, 47817, 47820]) assert.ok(sources(id).length, `no stand-in for ${id}`);
+  assert.ok(sources(47820).includes(20353) && !sources(47817).includes(20353));
+  // Scramblers never stand in for disruptors.
+  assert.ok(!sources(47736).some((id) => sources(47732).includes(id)));
+  for (const [id, module] of Object.entries(refs.modules)) {
+    if (module.metaGroupID === 15) assert.ok(sources(id).length, `no stand-in for ${id}`);
+  }
 });
 
 test('fitted module PG/CPU implies a size floor but cargo spares do not', () => {
