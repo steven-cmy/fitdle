@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — ежедневная игра: угадай корабль EVE Online',
   'app.subtitle': 'PEND INSURANCE // ОЦЕНКА УБЫТКОВ',
   'app.description': 'Ежедневная оценка убытков Pend Insurance. Сверьте корпус с манифестом обломков.',
 

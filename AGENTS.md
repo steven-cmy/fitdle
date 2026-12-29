@@ -1201,6 +1201,23 @@ container follows the same order.
   is the one exception to keeping the repository URL out of legal copy. No e-mail
   address.
 
+## Search engines
+
+- `index.html` carries an introduction (`.site-intro`, English and Chinese) inside
+  `#app`: readers and crawlers without JavaScript see it instead of the boot screen,
+  the app replaces it. It is the same HTML for everyone; never serve crawlers
+  something else. Keep it in step with the README and the manual.
+- The static title and description also serve the OG and Twitter tags. The app sets
+  `app.title` for guests, since crawlers that run scripts read that one; the English
+  value equals the static title.
+- `scripts/seo.mjs` writes the JSON-LD (its description comes from the meta tag),
+  `robots.txt` and `sitemap.xml` (home, terms, privacy). The container start renders
+  `PUBLIC_ORIGIN` into them like into the HTML.
+- GitHub Pages is a copy: CI sets `CANONICAL_ORIGIN`, so its canonical links and
+  JSON-LD name the online site and it gets no `robots.txt` or `sitemap.xml`.
+  `PUBLIC_ORIGIN` takes precedence, so an image never points elsewhere.
+- No `llms.txt` and no separate address per language.
+
 ## Footer
 
 - `v<version> · SDE <official buildNumber> · ZKILL <server date>`.

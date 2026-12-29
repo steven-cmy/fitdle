@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — EVE Online 每日猜船游戏',
   'app.subtitle': '彭德保险 // 理赔评估',
   'app.description': '彭德保险每日损失评估。对照残骸装配单，确认受损舰船的真实型号。',
 

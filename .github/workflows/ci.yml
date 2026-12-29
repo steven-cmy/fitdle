@@ -28,6 +28,8 @@ concurrency:
 env:
   # Static practice build; also the share/OG origin for Pages.
   PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+  # Pages is a copy of the online site; its pages name that one as canonical.
+  CANONICAL_ORIGIN: ${{ github.repository == 'steven-cmy/fitdle' && 'https://fitdle.itworks.cc' || '' }}
 
 jobs:
   # Compares the SDE API release with the deployed Pages manifest and passes
@@ -38,7 +40,7 @@ jobs:
       sde_release: ${{ steps.check.outputs.SDE_RELEASE }}
       sde_changed: ${{ steps.check.outputs.SDE_CHANGED }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -56,7 +58,7 @@ jobs:
       SDE_RELEASE: ${{ needs.sde-check.outputs.sde_release }}
       FORCE_SDE: ${{ inputs.force_sde && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -92,7 +94,7 @@ jobs:
       - run: npm ci --prefix server --no-audit --no-fund
       - run: npm run test:server
       - name: Keep build output
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build
           retention-days: 7
@@ -113,7 +115,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -134,11 +136,11 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: build
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -148,7 +150,7 @@ jobs:
         id: name
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - name: Build without pushing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           # The checked-out folder with the downloaded build files. The default
           # context of this action is the Git repository, which lacks them.
@@ -198,7 +200,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # An existing Release means this version is published, and a merge without
       # a new version must not overwrite its image tags. Without a Release (for
       # example after a failed publish) the image is pushed again. A manual run
@@ -222,11 +224,11 @@ jobs:
             fi
           fi
           echo "push=$PUSH" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.published.outputs.push == 'true'
         with:
           name: build
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
         if: steps.published.outputs.push == 'true'
       - uses: docker/login-action@v3
         if: steps.published.outputs.push == 'true'
@@ -265,7 +267,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -292,10 +294,10 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 

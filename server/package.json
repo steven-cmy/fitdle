@@ -2,7 +2,7 @@
   "name": "fitdle-server",
   "private": true,
   "type": "module",
-  "version": "1.4.4",
+  "version": "1.4.6",
   "description": "FITDLE lightweight online service: EVE SSO, daily targets, statistics, and authoritative rooms.",
   "engines": {
     "node": ">=24"
@@ -13,10 +13,10 @@
     "test": "node test/api.test.mjs && node test/rooms.test.mjs && node test/zkill.test.mjs && node test/selection.test.mjs && node test/audit-killmail.test.mjs && node test/activity-debug.test.mjs && node test/activity-login.test.mjs && node test/activity-login-off.test.mjs"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.0.2",
-    "@fastify/static": "^10.1.12",
-    "@fastify/websocket": "^11.2.0",
-    "fastify": "^5.6.1",
-    "jose": "^6.1.0"
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "^5.12.10",
+    "jose": "^6.3.1"
   }
 }

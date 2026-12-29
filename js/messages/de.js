@@ -1,5 +1,6 @@
 export default {
   'app.name': 'FITDLE',
+  'app.title': 'FITDLE — Tägliches Schiffsrätsel zu EVE Online',
   'app.subtitle': 'PEND INSURANCE // SCHADENSBEWERTUNG',
   'app.description': 'Tägliche Schadensbewertung der Pend Insurance. Prüfen Sie den Rumpf anhand des Wrack-Manifests.',
 

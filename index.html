@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#05080c">
   <meta name="color-scheme" content="dark">
-  <title>FITDLE — Pend Insurance Claims Assessment</title>
-  <meta name="description" content="A daily Pend Insurance loss-adjustment assessment in EVE Online. Verify the wreck against its fitting manifest.">
+  <title>FITDLE — Daily EVE Online Ship Guessing Game</title>
+  <meta name="description" content="Guess the ship from a real EVE Online killmail. A free Wordle-style puzzle: read its stats, fitting and cargo, and get more evidence with every miss.">
   <meta property="og:site_name" content="FITDLE">
-  <meta property="og:title" content="FITDLE — Pend Insurance Claims Assessment">
-  <meta property="og:description" content="Pend Insurance claims terminal. Verify a wreck against its fitting manifest, one loss report per UTC day.">
+  <meta property="og:title" content="FITDLE — Daily EVE Online Ship Guessing Game">
+  <meta property="og:description" content="Guess the ship from a real EVE Online killmail. A free Wordle-style puzzle: read its stats, fitting and cargo, and get more evidence with every miss.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="__SITE_URL__/">
   <meta property="og:image" content="__SITE_URL__/assets/share/og.png?v=5">
@@ -20,12 +20,13 @@
   <meta property="og:image:alt" content="FITDLE Pend Insurance claims assessment">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="FITDLE — Pend Insurance Claims Assessment">
-  <meta name="twitter:description" content="Verify the wreck. Confirm the hull. Six review passes, one claim per UTC day, eight languages.">
+  <meta name="twitter:title" content="FITDLE — Daily EVE Online Ship Guessing Game">
+  <meta name="twitter:description" content="Guess the ship from a real EVE Online killmail. A free Wordle-style puzzle: read its stats, fitting and cargo, and get more evidence with every miss.">
   <meta name="twitter:image" content="__SITE_URL__/assets/share/og.png?v=5">
   <meta name="twitter:image:alt" content="FITDLE Pend Insurance claims assessment">
   <meta name="application-name" content="FITDLE">
-  <link rel="canonical" href="__SITE_URL__/">
+  <link rel="canonical" href="__CANONICAL_URL__/">
+  __STRUCTURED_DATA__
   <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/brand/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="assets/brand/favicon-16.png" sizes="16x16" type="image/png">
@@ -33,6 +34,8 @@
   <link rel="manifest" href="assets/brand/site.webmanifest">
   <meta name="apple-mobile-web-app-title" content="FITDLE">
   <script>
+    // Without this class the stylesheet shows the introduction instead of the boot screen.
+    document.documentElement.classList.add('js');
     try {
       if (localStorage.getItem('fitdle:v1:font') === 'classic') {
         document.documentElement.dataset.eveFont = 'classic';
@@ -70,6 +73,38 @@
       <div class="boot-sub">Opening Pend Insurance claims terminal</div>
       <div class="boot-bar"><span></span></div>
     </div>
+    <!-- Readable without JavaScript; the app replaces it. Keep it in step with the README and the manual. -->
+    <main class="site-intro">
+      <h1>FITDLE</h1>
+      <noscript><p class="site-intro-note">The game needs JavaScript. Turn it on in your browser to play. / 游戏需要 JavaScript，请在浏览器中启用后再玩。</p></noscript>
+      <section>
+        <h2>A ship guessing game for EVE Online</h2>
+        <p>FITDLE is a free browser puzzle in the style of Wordle. You get a real killmail from zKillboard with the ship name hidden, and work out which hull was lost from the evidence: ship attributes, fitting, cargo and more. Wrong guesses bring out more evidence.</p>
+        <h3>How to play</h3>
+        <ul>
+          <li><strong>Standard</strong>: six attempts. Each miss reveals more of the fitting and cargo, and any attributes your guess shares with the answer are shown.</li>
+          <li><strong>Fitting Audit</strong>: six attempts. Attributes are calculated from the actual fit with all skills at V, and your guesses do not show what they share with the answer.</li>
+          <li><strong>Timed</strong>: unlimited attempts. Evidence comes out on a clock, however many guesses you make.</li>
+          <li><strong>Arbitration</strong>: multiplayer only. Players take turns as the Clue Giver, who chooses which evidence the others see.</li>
+        </ul>
+        <p>You can play as a trainee without an account; nothing is scored. Where the site offers EVE Online sign-in, it opens the daily puzzle, which is the same ship for everyone, recorded results and multiplayer rooms.</p>
+        <p>The interface is available in English, German, Spanish, French, Japanese, Korean, Russian and Chinese. FITDLE is an unofficial fan project.</p>
+      </section>
+      <section lang="zh-CN">
+        <h2>EVE Online 猜船小游戏</h2>
+        <p>FITDLE 是一个免费的网页猜谜游戏，玩法类似 Wordle。给你一份 zKillboard 上真实的击毁报告，船名藏起来，根据属性、装配、货柜这些证据，猜是什么船。猜错会得到更多证据。</p>
+        <h3>玩法</h3>
+        <ul>
+          <li><strong>标准</strong>：六次机会。每次猜错会揭示更多装备和货柜，你猜的船和答案相同的属性也会亮出来。</li>
+          <li><strong>装配审计</strong>：六次机会。属性按实际装配、全 V 技能计算，猜测不显示与答案相同的属性。</li>
+          <li><strong>计时</strong>：不限次数。证据按时间放出，跟猜了几次无关。</li>
+          <li><strong>仲裁复核</strong>：仅限联机。玩家轮流当出题人，由出题人决定公布哪些证据。</li>
+        </ul>
+        <p>不登录就是见习模式，可以随便玩，不计分。网站提供 EVE Online 登录时，登录后可以玩每日题（所有人同一题）、记录成绩和进入联机房间。</p>
+        <p>界面支持英、德、西、法、日、韩、俄、中 8 种语言。FITDLE 是非官方的粉丝项目。</p>
+      </section>
+      <p><a href="terms.html">Terms of Service / 服务条款</a> · <a href="privacy.html">Privacy Policy / 隐私政策</a></p>
+    </main>
   </div>
 
   <script>
@@ -115,13 +150,6 @@
   <div id="modal-root" class="modal-root" aria-hidden="true"></div>
   <div id="toast-root" class="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
   <div id="new-clue-hint" class="new-clue-hint" aria-live="polite" hidden></div>
-
-  <noscript>
-    <div class="noscript-panel">
-      <h1>FITDLE</h1>
-      <p>This claims terminal requires JavaScript. Enable JavaScript in your browser to reach Pend Insurance loss intake.</p>
-    </div>
-  </noscript>
 
   <script type="module" src="js/main.js"></script>
 </body>

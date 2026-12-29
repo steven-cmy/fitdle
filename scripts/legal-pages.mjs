@@ -338,8 +338,9 @@ ${doc.sections.map(([heading, blocks]) => `<h2>${escapeHtml(heading)}</h2>\n${bl
  * Discord opened the frame with on links that stay in the frame and loads the
  * module that opens the other links through Discord.
  */
-export function renderLegalPage(kind, { siteUrl, issuesUrl }) {
+export function renderLegalPage(kind, { siteUrl, canonicalUrl = siteUrl, issuesUrl }) {
   const site = String(siteUrl).replace(/\/+$/, '');
+  const canonical = String(canonicalUrl).replace(/\/+$/, '');
   const title = `FITDLE — ${DOCUMENTS[kind].en.title}`;
   const description = `${DOCUMENTS[kind].en.title} / ${DOCUMENTS[kind].zh.title} — FITDLE`;
   return `<!doctype html>
@@ -351,7 +352,7 @@ export function renderLegalPage(kind, { siteUrl, issuesUrl }) {
 <meta name="color-scheme" content="dark">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
-<link rel="canonical" href="${escapeHtml(`${site}/${kind}`)}">
+<link rel="canonical" href="${escapeHtml(`${canonical}/${kind}`)}">
 <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
 <style>
 body { margin: 0; padding: 24px 16px 48px; background: #05080b; color: #cbd8e2; font: 15px/1.65 system-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
