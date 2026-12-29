@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const NORMALIZED_VERSION = 4;
+export const NORMALIZED_VERSION = 5;
 
 const readJson = (file) => {
   try {

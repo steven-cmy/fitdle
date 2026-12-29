@@ -30,7 +30,7 @@ const LOCALES = ['en', 'de', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
 const SHIP_CATEGORY = 6;
 const MODULE_CATEGORIES = new Set([7, 18, 22, 32, 87]);
 const SIMULATION_ATTRIBUTE_IDS = new Set([4, 20, 554, 796, 983, 1076]);
-const NORMALIZED_VERSION = 4;
+const NORMALIZED_VERSION = 5;
 const REQUIRED = SDE_TABLES.map((table) => `${table}.jsonl`);
 const REFRESH = process.argv.includes('--refresh');
 let SDE = CACHE;
@@ -486,6 +486,18 @@ async function main() {
     });
   }
 
+  // Which modules a mutaplasmid turns into each mutated module.
+  const publishedModules = new Set(moduleTypes.map((t) => t.id));
+  const mutationSources = {};
+  await stream('dynamicItemAttributes.jsonl', (o) => {
+    for (const { applicableTypes, resultingType } of o.inputOutputMapping || []) {
+      if (!publishedModules.has(resultingType)) continue;
+      const sources = new Set(mutationSources[resultingType] || []);
+      for (const id of applicableTypes || []) if (publishedModules.has(id)) sources.add(id);
+      mutationSources[resultingType] = [...sources].sort((a, b) => a - b);
+    }
+  });
+
   const usedGroupIDs = new Set([
     ...shipPayload.map((s) => s.groupID),
     ...moduleTypes.map((t) => t.groupID),
@@ -506,6 +518,7 @@ async function main() {
     locales: LOCALES,
     ships: shipPayload,
     moduleTypes,
+    mutationSources,
     groups: Object.fromEntries([...usedGroupIDs].map((id) => [id, groups.get(id)]).filter(([, v]) => v)),
     races: Object.fromEntries([...usedRaceIDs].map((id) => [id, races.get(id)]).filter(([, v]) => v)),
     factions: Object.fromEntries([...usedFactionIDs].map((id) => [id, factions.get(id)]).filter(([, v]) => v)),

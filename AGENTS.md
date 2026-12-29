@@ -776,8 +776,8 @@ and goes on.
 - Multiple equipment markers are supported: limited, unique, officer (meta 5),
   audit (meta 15), and cargo-only PLEX easter egg. Each marker has a localized
   `title`/`aria-label` hint.
-- Audit fallback is always a same-group/same-size representative of the audit
-  module itself. It first picks the highest **meta group** present in the same
+- Audit fallback is always one of the modules the audit module can be made from,
+  taken from the SDE table `dynamicItemAttributes` (never from names or sizes). It first picks the highest **meta group** present in the same
   slot, then the candidate with the closest **meta level** (attribute 633).
   - Single hierarchy: officer → deadspace → faction → T2 → highMeta → T1.
   - Never use a tier higher than the slot's highest meta group; walk that one
@@ -786,7 +786,7 @@ and goes on.
   - Example: X-Type armor hardener meta 16 in low → X-Type repairer meta 16.
   - Example: Entropic Radiation Sink has no deadspace variant → faction Veles
     (meta 8), not officer Zorya.
-  - The manifest stores all same-group candidates per tier, not only one.
+  - The manifest stores all of these source modules per tier, not only one.
   - It must never substitute an unrelated module line (e.g. armor repairer into ballistic).
 - Before `calculateDogmaFit`, audit fit items are cloned and their type IDs are
   replaced by those tier representatives (cargo untouched). The UI/equipment
@@ -1297,7 +1297,7 @@ test reads `dist/`.
 - `sde-check` compares the SDE API latest `release`/`buildNumber` with deployed
   `data/manifest.json`; writes `.cache/sde-check.env`.
 - The build job compares the latest SDE release with its cached `sde-meta.json`
-  and skips `prepare:sde` when they match and normalized schema version 4 is
+  and skips `prepare:sde` when they match and normalized schema version 5 is
   cached; a schema/SDE change or `FORCE_SDE=1` downloads the SDE again.
 - Build caches (via `actions/cache`, a new key per run) `.cache/normalized.json`, `.cache/killpool.json`,
   `.cache/sde-meta.json`, `.cache/ship-usage.json`, `.cache/zkill-version.json`

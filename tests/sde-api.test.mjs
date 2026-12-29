@@ -129,11 +129,11 @@ test('the SDE build cache is reused only for the same release and schema', async
     assert.equal(sdeCacheState(dir).reusable, false);
     await fs.writeFile(path.join(dir, 'sde-meta.json'), JSON.stringify({ release: 'r1', buildNumber: 1 }));
     assert.equal(sdeCacheState(dir, 'r1').reusable, false);
-    await fs.writeFile(path.join(dir, 'normalized.json'), JSON.stringify({ normalizedVersion: 4 }));
+    await fs.writeFile(path.join(dir, 'normalized.json'), JSON.stringify({ normalizedVersion: 5 }));
     assert.equal(sdeCacheState(dir, 'r1').reusable, true);
     assert.equal(sdeCacheState(dir).reusable, true);
     assert.equal(sdeCacheState(dir, 'r2').reusable, false);
-    await fs.writeFile(path.join(dir, 'normalized.json'), JSON.stringify({ normalizedVersion: 3 }));
+    await fs.writeFile(path.join(dir, 'normalized.json'), JSON.stringify({ normalizedVersion: 4 }));
     assert.equal(sdeCacheState(dir, 'r1').reusable, false);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });

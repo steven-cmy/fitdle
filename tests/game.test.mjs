@@ -1608,7 +1608,7 @@ test('API caching and builder cache policies are wired', () => {
   assert.match(main, /data\/module-fallback\.json/);
   const ci = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(ci, /normalizedVersion/);
-  assert.match(ci, /!= "4"/);
+  assert.match(ci, /!= "5"/);
   assert.match(ci, /fitdle-build-v6/);
 });
 
@@ -2539,6 +2539,22 @@ test('audit fallback picks the nearest meta of the same module variant', () => {
     { module: 18973, slot: 'low' },
   ], refs, manifest.moduleFallbacks);
   assert.equal(entropicFallbacks.get(49734), 52244);
+});
+
+test('mutated modules are stood in for only by modules they can be made from', () => {
+  const sources = (id) => Object.values(manifest.moduleFallbacks[id] || {}).flat();
+  const assault = (id) => refs.modules[id].assaultDamageControl;
+  // Assault and ordinary damage controls share a group but not their resists.
+  assert.ok(sources(52230).length && sources(52230).every(assault));
+  assert.ok(sources(52227).length && !sources(52227).some(assault));
+  // Armor plates name their thickness, not the size of the mutated plate.
+  for (const id of [47812, 47817, 47820]) assert.ok(sources(id).length, `no stand-in for ${id}`);
+  assert.ok(sources(47820).includes(20353) && !sources(47817).includes(20353));
+  // Scramblers never stand in for disruptors.
+  assert.ok(!sources(47736).some((id) => sources(47732).includes(id)));
+  for (const [id, module] of Object.entries(refs.modules)) {
+    if (module.metaGroupID === 15) assert.ok(sources(id).length, `no stand-in for ${id}`);
+  }
 });
 
 test('fitted module PG/CPU implies a size floor but cargo spares do not', () => {

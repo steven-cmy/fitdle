@@ -75,7 +75,7 @@ jobs:
             .cache/zkill-version.json
       - name: Prepare SDE
         run: |
-          if [ "${FORCE_SDE:-0}" = "1" ] || [ "$(node -p 'require("./.cache/normalized.json").normalizedVersion || 0' 2>/dev/null)" != "4" ] || ! node scripts/build-cache.mjs --release "$SDE_RELEASE"; then
+          if [ "${FORCE_SDE:-0}" = "1" ] || [ "$(node -p 'require("./.cache/normalized.json").normalizedVersion || 0' 2>/dev/null)" != "5" ] || ! node scripts/build-cache.mjs --release "$SDE_RELEASE"; then
             npm run prepare:sde -- --refresh
           fi
       # Monthly hull usage kept on the data branch; the build goes on without it.
