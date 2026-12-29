@@ -15,6 +15,7 @@ import { loadBuildConfig, loadBuildEnv } from './build-env.mjs';
 import { practicePools } from './practice-pools.mjs';
 import { fetchLatestRelease, sdeBase } from './sde-api.mjs';
 import { getZkillVersion } from './zkill-version.mjs';
+import { sizeFromName } from './module-traits.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ENV = loadBuildEnv(ROOT);
@@ -37,7 +38,7 @@ if (!fs.existsSync(SDE_FILE)) {
   throw new Error('Missing .cache/normalized.json. Run `node scripts/prepare-sde.mjs` first.');
 }
 const sde = JSON.parse(fs.readFileSync(SDE_FILE, 'utf8'));
-if (sde.normalizedVersion !== 3) {
+if (sde.normalizedVersion !== 4) {
   throw new Error(`Unsupported normalized SDE version ${sde.normalizedVersion}; run npm run update:sde`);
 }
 const sdeMetaFile = path.join(ROOT, '.cache', 'sde-meta.json');
@@ -321,6 +322,8 @@ function makeRefs(locale) {
       metaLevel: module.metaLevel ?? null,
       resistLayers: module.resistLayers || null,
       assaultDamageControl: module.assaultDamageControl === true,
+      ...(module.size ? { size: module.size } : {}),
+      ...(module.propulsion ? { propulsion: module.propulsion } : {}),
     };
   }
   const raceMap = {};
@@ -385,7 +388,12 @@ const moduleFallbacks = {};
   }
 }
 
-const RULESET_VERSION = 'v61';
+const unsized = moduleTypes.filter((module) => sizeFromName(module) && !module.size);
+if (unsized.length) {
+  console.warn(`Module size unknown, add to scripts/module-traits.mjs: ${unsized.map((module) => module.id).join(', ')}`);
+}
+
+const RULESET_VERSION = 'v62';
 // How often each hull appears in the two practice pools.
 const usageStamp = [normalShipPool, auditKillShipPool].map(poolCounts).join(';');
 const configStamp = [

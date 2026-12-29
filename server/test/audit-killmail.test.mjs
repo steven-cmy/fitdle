@@ -16,9 +16,9 @@ const { calculateDogmaFit } = await import('../../js/dogma.js');
 const refs = {
   groups: {},
   modules: {
-    41249: { name: '50000MN Microwarpdrive I', groupID: 46, metaLevel: 0 },
-    12084: { name: '500MN Microwarpdrive II', groupID: 46, metaLevel: 5 },
-    41236: { name: '10000MN Afterburner I', groupID: 46, metaLevel: 0 },
+    41249: { name: '50000MN Microwarpdrive I', groupID: 46, metaLevel: 0, propulsion: { size: 4, mwd: true } },
+    12084: { name: '500MN Microwarpdrive II', groupID: 46, metaLevel: 5, propulsion: { size: 3, mwd: true } },
+    41236: { name: '10000MN Afterburner I', groupID: 46, metaLevel: 0, propulsion: { size: 4, mwd: false } },
     11577: { name: 'Improved Cloaking Device II', groupID: 330, metaLevel: 5 },
     15812: { name: 'Republic Fleet Overdrive Injector', groupID: 98, metaLevel: 8 },
   },

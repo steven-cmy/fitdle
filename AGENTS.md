@@ -710,6 +710,11 @@ and goes on.
 - Rigs weigh at least 8.5; large/capital rigs reach 10.
 - All equipment weights are clamped to 1..10, matching the x/10 UI.
 - Equipment size adds weight: Capital/XL +7, Large +2.2, Medium +0.8.
+- Weights never depend on names: names are localized, so matching them gives each
+  language its own weights. Recognize equipment by type, group and market group ID,
+  dogma attribute or effect. `scripts/module-traits.mjs` derives size, propulsion
+  class and Assault Damage Controls while preparing the SDE; the catalog build warns
+  when a new SDE brings a sized module its tables do not know.
 - Ship bonuses use structured SDE entries: section (role/types), skill type ID,
   importance, numeric bonus, unit ID, localized text, canonical term key, and
   exact term+value key. Never identify a bonus by array index or `importance`
@@ -719,7 +724,7 @@ and goes on.
   the value is shared too, lower it further. Distinct values add weight by their
   normalized spread. A unique term is weight 10 and tagged `unique` like
   equipment. Role bonuses are always `limited`; skill bonuses that target a
-  race/class are also `limited`. All `limited` bonuses get a weight increase,
+  race/class (every bonus with a hull skill ID) are also `limited`. All `limited` bonuses get a weight increase,
   and role bonuses have a higher floor.
 - Equipment restriction markers describe the SDE restriction shape, not hull
   count: one `shipGroups` entry or one `shipTypes` entry → `unique`; multiple
@@ -1292,7 +1297,7 @@ test reads `dist/`.
 - `sde-check` compares the SDE API latest `release`/`buildNumber` with deployed
   `data/manifest.json`; writes `.cache/sde-check.env`.
 - The build job compares the latest SDE release with its cached `sde-meta.json`
-  and skips `prepare:sde` when they match and normalized schema version 3 is
+  and skips `prepare:sde` when they match and normalized schema version 4 is
   cached; a schema/SDE change or `FORCE_SDE=1` downloads the SDE again.
 - Build caches (via `actions/cache`, a new key per run) `.cache/normalized.json`, `.cache/killpool.json`,
   `.cache/sde-meta.json`, `.cache/ship-usage.json`, `.cache/zkill-version.json`

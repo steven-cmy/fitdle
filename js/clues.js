@@ -76,22 +76,12 @@ const TURRET_FAMILIES = new Set(['energy', 'projectile', 'hybrid', 'disintegrato
 // Skills shared by all sizes: Gunnery, Missile Launcher Operation, Vorton Projector Operation.
 const GENERIC_WEAPON_SKILLS = new Set([3300, 3319, 55033]);
 
-function propulsionSizeRank(name) {
-  const text = String(name || '');
-  const numeric = text.match(/\b(\d+(?:\.\d+)?)\s*MN\b/i);
-  if (numeric) return Number(numeric[1]);
-  if (/\b(capital|extra large|x-large|xl)\b/i.test(text)) return 10000;
-  if (/\blarge\b/i.test(text)) return 500;
-  if (/\bmedium\b/i.test(text)) return 50;
-  if (/\bsmall\b/i.test(text)) return 5;
-  if (/\bmicro\b/i.test(text)) return 1;
-  return 0;
-}
-
 export function propulsionPriority(module) {
-  const name = String(module?.name || '');
-  const kind = /microwarpdrive/i.test(name) ? 2 : /afterburner/i.test(name) ? 1 : 0;
-  return [propulsionSizeRank(name), kind, Number(module?.metaLevel || 0)];
+  return [
+    Number(module?.propulsion?.size || 0),
+    module?.propulsion?.mwd ? 1 : 0,
+    Number(module?.metaLevel || 0),
+  ];
 }
 
 /**
@@ -356,16 +346,17 @@ export function moduleFitSize(module, catalog) {
   return 0;
 }
 
-function moduleSizeRank(name) {
-  const text = String(name || '');
-  if (/\b(capital|extra large|x-large|xl)\b/i.test(text)) return 7;
-  if (/\blarge\b/i.test(text)) return 2.2;
-  if (/\bmedium\b/i.test(text)) return 0.8;
-  return 0;
+// Added weight by module size: medium, large, capital and X-Large.
+const MODULE_SIZE_WEIGHTS = { 2: 0.8, 3: 2.2, 4: 7 };
+
+function moduleSizeRank(module) {
+  return MODULE_SIZE_WEIGHTS[module?.size] || 0;
 }
 
 const MICRO_JUMP_GROUPS = new Set([1189, 4769]);
 const PLEX_TYPES = new Set([29668, 44992]);
+// Excavator, Pluto and mutated mining drones.
+const SPECIAL_MINING_DRONES = new Set([41030, 43681, 90614, 90621, 90622, 93143, 93145]);
 
 const DAMAGE_CONTROL_GROUP = 60;
 const HIGH_END_META_GROUP = 4;
@@ -454,8 +445,7 @@ function isDamageControl(module) {
 }
 
 function isAssaultDamageControl(module) {
-  return module?.assaultDamageControl === true
-    || /assault damage control/i.test(module?.name || '');
+  return module?.assaultDamageControl === true;
 }
 
 function isResistGear(module) {
@@ -548,7 +538,7 @@ function restrictionBreadth(module, catalog) {
 
 function equipmentRestriction(module) {
   // Micro Jump Drives fit several ship classes: limited, not unique.
-  if (MICRO_JUMP_GROUPS.has(module?.groupID) || /micro jump drive/i.test(module?.name || '')) return 'limited';
+  if (MICRO_JUMP_GROUPS.has(module?.groupID)) return 'limited';
   const restrictions = module?.fitRestrictions;
   if (!restrictions) return null;
   const groups = [...new Set(restrictions.shipGroups || [])].filter(Boolean);
@@ -567,7 +557,7 @@ function restrictedEquipmentWeight(module, catalog, forceLimited = false) {
   if (restriction !== 'limited' && !forceLimited) return 0;
   const breadth = restrictionBreadth(module, catalog);
   const scarcity = 1 - Math.log2(1 + breadth) / Math.log2(1 + Math.max(1, catalog.length));
-  return clamp(8.2 + 1.6 * scarcity + moduleSizeRank(module?.name) * 0.2, 8.2, 9.8);
+  return clamp(8.2 + 1.6 * scarcity + moduleSizeRank(module) * 0.2, 8.2, 9.8);
 }
 
 export function getEquipment(losses, refs = null) {
@@ -972,8 +962,7 @@ export function buildClues({
     const module = refs.modules?.[item.module];
     const isCharge = !module || Number(module.categoryID) === 8;
     const isFighter = Number(module?.categoryID) === 87;
-    const isMiningSpecial = Number(module?.categoryID) === 18
-      && /excavator|pluto|mutated.*mining drone/i.test(module?.name || '');
+    const isMiningSpecial = SPECIAL_MINING_DRONES.has(Number(item.module));
     let restriction = equipmentRestriction(module);
     // Fighters fit every carrier/supercarrier family, but no other hull class:
     // limited. Specialized capital mining drones are Rorqual-only: unique.
@@ -988,14 +977,14 @@ export function buildClues({
     if (restriction) tags.push(restriction);
     if (meta === 5) tags.push('officer');
     if (meta === 15) tags.push('audit');
-    if (item.slot === 'cargo' && (PLEX_TYPES.has(Number(item.module)) || /plex|pilot'?s license/i.test(module?.name || ''))) {
+    if (item.slot === 'cargo' && PLEX_TYPES.has(Number(item.module))) {
       tags.push('plex');
     }
     if (mode === 'audit' && Number(module?.groupID) === 330) tags.push('cloak');
     let weight = restriction === 'unique' ? 10 : restriction === 'limited' ? 8.2 : common ? 1.2 : 3.0;
     if (!restriction) {
       weight += item.slot === 'rig' ? 0.3 : item.slot === 'subsystem' ? 0.45 : 0;
-      weight += moduleSizeRank(module?.name);
+      weight += moduleSizeRank(module);
       weight -= Math.min(common ? 0.4 : 1.2, item.rate * (common ? 0.4 : 1.2));
       weight = clamp(weight, 1, 7.8);
     } else if (restriction === 'limited') {
@@ -1010,7 +999,7 @@ export function buildClues({
     }
     // Rigs narrow the hull class strongly; capital/XL rigs are near-unique.
     if (item.slot === 'rig') {
-      weight = Math.max(weight, 8.5 + Math.min(1.5, moduleSizeRank(module?.name)));
+      weight = Math.max(weight, 8.5 + Math.min(1.5, moduleSizeRank(module)));
     }
     // Jump fuel only exists on capital hulls; actual fighters are handled below.
     if (item.slot === 'fuelBay') weight = Math.max(weight, 10);
@@ -1158,8 +1147,6 @@ export function buildClues({
         if (Number.isFinite(entry.bonus)) stat.values.add(Number(entry.bonus));
       }
     }
-    const raceNames = Object.values(refs.races || {}).map((name) => String(name).toLowerCase()).filter(Boolean);
-    const groupNames = Object.values(refs.groups || {}).map((name) => String(name).toLowerCase()).filter(Boolean);
     for (let i = 0; i < bonusEntries.length; i++) {
       const entry = bonusEntries[i];
       const stat = bonusStats.get(entry.termKey);
@@ -1175,9 +1162,6 @@ export function buildClues({
           1,
         )
         : 0;
-      const skillName = String(entry.skill?.[refs.lang] || entry.skill?.en || '').toLowerCase();
-      const termText = String(entry.text?.[refs.lang] || entry.text?.en || '').toLowerCase();
-      const targetNames = [...raceNames, ...groupNames].filter((name) => name.length >= 3);
       let restrictionBoost = 0;
       let equipmentUnique = false;
       let equipmentLimited = false;
@@ -1210,11 +1194,11 @@ export function buildClues({
           restrictionBoost = Math.max(restrictionBoost, 1.0);
         }
       }
+      // A skill bonus always belongs to the hull's own race or class skill.
       const targetsHull = entry.section === 'role'
         || equipmentUnique
         || equipmentLimited
-        || (skillName && targetNames.some((name) => skillName.includes(name)))
-        || (termText && targetNames.some((name) => termText.includes(name)));
+        || Number(entry.skillID) > 0;
       const termRarity = clamp(1 - Math.log2(termCount) / Math.log2(32), 0, 1);
       const exactShare = exactCount > 1
         ? clamp(Math.log2(exactCount) / Math.log2(termCount + 1), 0, 1)
