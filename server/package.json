@@ -13,7 +13,7 @@
     "test": "node test/api.test.mjs && node test/rooms.test.mjs && node test/zkill.test.mjs && node test/selection.test.mjs && node test/audit-killmail.test.mjs && node test/activity-debug.test.mjs && node test/activity-login.test.mjs && node test/activity-login-off.test.mjs"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.0.2",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^10.1.12",
     "@fastify/websocket": "^11.2.0",
     "fastify": "^5.6.1",
